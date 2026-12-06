@@ -14,8 +14,12 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      // Relative /api/v1 calls reach the backend (../backend) during development. Override with API_PROXY_TARGET.
-      '/api': { target: process.env.API_PROXY_TARGET ?? 'http://127.0.0.1:3000', changeOrigin: false },
+      // Relative /api/v1 calls reach the deployed backend (CloudFront -> Lambda) during development.
+      // Override with API_PROXY_TARGET, for example http://127.0.0.1:3000 for a local backend.
+      '/api': {
+        target: process.env.API_PROXY_TARGET ?? 'https://d3k6uopdq3bto4.cloudfront.net',
+        changeOrigin: true,
+      },
     },
   },
 });

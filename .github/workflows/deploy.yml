@@ -1,0 +1,61 @@
+name: Deploy frontend to S3 and CloudFront
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-frontend
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # request the GitHub OIDC token for AWS
+  contents: read
+
+env:
+  AWS_REGION: ap-south-1
+  SITE_STACK: fleet-frontend-prod
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::915449292096:role/fleet-frontend-github-deploy
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Look up bucket and distribution
+        id: site
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name "$SITE_STACK" --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          echo "bucket=$(out BucketName)" >> "$GITHUB_OUTPUT"
+          echo "distribution=$(out DistributionId)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload hashed assets (long cache)
+        run: aws s3 sync dist "s3://${{ steps.site.outputs.bucket }}" --delete --exclude index.html --cache-control "public,max-age=31536000,immutable"
+
+      - name: Upload index.html (no cache)
+        run: aws s3 cp dist/index.html "s3://${{ steps.site.outputs.bucket }}/index.html" --cache-control "no-cache" --content-type "text/html"
+
+      - name: Invalidate CloudFront
+        run: aws cloudfront create-invalidation --distribution-id "${{ steps.site.outputs.distribution }}" --paths "/index.html" "/"
