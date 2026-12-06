@@ -6,7 +6,7 @@ React + Vite app for the fleet rental app. Backend: https://github.com/Afterlife
 
 ```bash
 npm install --legacy-peer-deps
-npm run dev                 # http://localhost:5173, sends /api to https://d3k6uopdq3bto4.cloudfront.net
+npm run dev                 # http://localhost:5173, sends /api to https://d19fig1bl2t74s.cloudfront.net
 ```
 
 By default the dev server uses the deployed backend. To use a local backend instead:
@@ -19,7 +19,7 @@ Optional: copy `.env.example` to `.env` for the Mapbox token.
 
 ## Deploy
 
-Live site: https://d3k6uopdq3bto4.cloudfront.net (S3 + CloudFront, `/api/*` routed to the Lambda API, ap-south-1).
+Live site: https://d19fig1bl2t74s.cloudfront.net (S3 + CloudFront, `/api/*` routed to the Lambda API, ap-south-1).
 
 Every push to `main` runs `.github/workflows/deploy.yml`: tests, build, upload to S3, CloudFront invalidation.
 AWS access uses GitHub OIDC (role `fleet-frontend-github-deploy`), so no keys are stored in GitHub.

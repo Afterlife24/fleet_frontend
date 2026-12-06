@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { useOrgStore } from '@/store/orgStore';
+import { configuredAuthMode } from '@/services/api/session';
 import { BRAND } from '@/constants/brand';
 import { BrandLogo } from '@/components/common/BrandLogo';
 import { Lock, Mail, User as UserIcon, Building2, Eye, EyeOff, ArrowRight, AlertCircle, Loader2, Check } from 'lucide-react';
@@ -13,6 +14,31 @@ const PERKS = [
 ];
 
 export function SignupPage() {
+  // Production accounts are invite only (created by an administrator); the browser-only sign-up is for development.
+  if (configuredAuthMode() === 'oidc') return <InviteOnly />;
+  return <LocalSignupPage />;
+}
+
+function InviteOnly() {
+  return (
+    <div className="relative flex min-h-screen items-center justify-center bg-slate-50 p-4 dark:bg-slate-950">
+      <div className="w-full max-w-md">
+        <div className="mb-6 flex justify-center">
+          <BrandLogo size="lg" subtitle={BRAND.tagline} />
+        </div>
+        <div className="rounded-2xl border border-border/60 bg-card/80 p-8 text-center shadow-xl shadow-slate-900/5 backdrop-blur">
+          <h2 className="text-2xl font-semibold tracking-tight text-foreground">Invitation only</h2>
+          <p className="mt-2 text-sm text-muted-foreground">
+            New accounts are created by your company administrator. Ask them to add you, then sign in.
+          </p>
+          <Link to="/login" className="mt-6 inline-flex font-semibold text-primary hover:underline">Back to sign in</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function LocalSignupPage() {
   const navigate = useNavigate();
   const signupOrg = useOrgStore((s) => s.signupOrg);
   const login = useAuthStore((s) => s.login);

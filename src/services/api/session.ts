@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { resetQueryCache } from '@/app/QueryProvider';
 import { useBranchStore } from '@/store/branchStore';
 import { API_BASE, apiRequest, ApiClientError, setCredentialProvider } from './http';
+import { CognitoError, cognitoRefresh, cognitoRevoke, cognitoSignIn, type CognitoTokens } from './cognito';
 
 export type ApiAuthMode = 'development-fixture' | 'oidc';
 
@@ -36,6 +37,7 @@ export const OIDC_NOT_CONFIGURED_MESSAGE = 'OIDC sign-in is not configured for t
 
 // The token lives in module memory only. It is never written to localStorage or sessionStorage.
 let accessToken: string | null = null;
+let refreshToken: string | null = null;
 let tokenExpiresAtMs = 0;
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 let inFlight: Promise<ApiSession | null> | null = null;
@@ -69,8 +71,56 @@ function scheduleRefresh() {
   clearTimer();
   const delay = Math.max(5_000, tokenExpiresAtMs - Date.now() - REFRESH_LEEWAY_MS);
   refreshTimer = setTimeout(() => {
-    void fetchDevToken().catch(() => undefined);
+    void (configuredAuthMode() === 'oidc' ? refreshOidcToken() : fetchDevToken()).catch(() => undefined);
   }, delay);
+}
+
+function storeOidcTokens(tokens: CognitoTokens): void {
+  accessToken = tokens.idToken;
+  if (tokens.refreshToken) refreshToken = tokens.refreshToken;
+  tokenExpiresAtMs = Date.now() + tokens.expiresInSeconds * 1000;
+  scheduleRefresh();
+}
+
+/** Gets a new id token with the refresh token. A rejected refresh token ends the session. */
+async function refreshOidcToken(): Promise<void> {
+  if (!refreshToken) throw new Error('No refresh token');
+  try {
+    storeOidcTokens(await cognitoRefresh(refreshToken));
+  } catch (err) {
+    if (err instanceof CognitoError && err.code === 'NotAuthorizedException') {
+      clearCredentials();
+      useSessionStore.setState({ status: 'error', session: null, error: 'Your session has expired. Please sign in again.', devFixtureAuth: false });
+    }
+    throw err;
+  }
+}
+
+function clearCredentials(): void {
+  clearTimer();
+  accessToken = null;
+  refreshToken = null;
+  tokenExpiresAtMs = 0;
+  inFlight = null;
+}
+
+/**
+ * Production sign-in with email and password through Amazon Cognito. The id token and refresh token live in
+ * memory only, so reloading the page asks for the password again. Throws `CognitoError`
+ * (`NotAuthorizedException` for a wrong email or password) or `ApiClientError` (401 when the account has no
+ * user record in the API).
+ */
+export async function signInWithCognito(email: string, password: string): Promise<ApiSession> {
+  clearCredentials();
+  storeOidcTokens(await cognitoSignIn(email, password));
+  try {
+    const session = await apiRequest<ApiSession>('/session', { method: 'GET' });
+    useSessionStore.setState({ status: 'ready', session, error: null, authMode: session.authMode, devFixtureAuth: false });
+    return session;
+  } catch (err) {
+    clearCredentials();
+    throw err;
+  }
 }
 
 /** Obtains a short-lived dev token and keeps it in memory. */
@@ -111,10 +161,8 @@ export function signOut(): void {
   if (configuredAuthMode() === 'development-fixture' && typeof fetch === 'function') {
     void fetch(`${API_BASE}/dev/session/logout`, { method: 'POST' }).catch(() => undefined);
   }
-  clearTimer();
-  accessToken = null;
-  tokenExpiresAtMs = 0;
-  inFlight = null;
+  if (refreshToken) void cognitoRevoke(refreshToken);
+  clearCredentials();
   useSessionStore.setState({ status: 'idle', session: null, error: null, devFixtureAuth: false });
   resetQueryCache();
 }
@@ -126,7 +174,9 @@ export function ensureSession(): Promise<ApiSession | null> {
   if (inFlight) return inFlight;
   const mode = configuredAuthMode();
   if (mode === 'oidc') {
-    useSessionStore.setState({ status: 'not-configured', authMode: 'oidc', error: OIDC_NOT_CONFIGURED_MESSAGE, session: null, devFixtureAuth: false });
+    // The session is created by signInWithCognito. Without a token (not signed in, or the page was reloaded and
+    // the in-memory token is gone) the user has to sign in.
+    useSessionStore.setState({ status: 'error', authMode: 'oidc', error: 'Please sign in to continue.', session: null, devFixtureAuth: false });
     return Promise.resolve(null);
   }
   useSessionStore.setState({ status: 'loading', authMode: mode, error: null });
@@ -151,9 +201,10 @@ export function ensureSession(): Promise<ApiSession | null> {
 /** The bearer token, refreshed first when it is close to expiry. Null when there is no session. */
 export async function getAccessToken(): Promise<string | null> {
   if (!accessToken) return null;
-  if (configuredAuthMode() === 'development-fixture' && tokenExpiresAtMs - Date.now() < REFRESH_LEEWAY_MS) {
+  if (tokenExpiresAtMs - Date.now() < REFRESH_LEEWAY_MS) {
     try {
-      await fetchDevToken();
+      if (configuredAuthMode() === 'development-fixture') await fetchDevToken();
+      else if (configuredAuthMode() === 'oidc') await refreshOidcToken();
     } catch {
       return accessToken;
     }
@@ -200,9 +251,6 @@ export function useApiSession(): SessionState & { retry: () => void } {
 
 /** Test helper: forget all module state. */
 export function resetSessionForTests(): void {
-  clearTimer();
-  accessToken = null;
-  tokenExpiresAtMs = 0;
-  inFlight = null;
+  clearCredentials();
   useSessionStore.setState({ status: 'idle', session: null, error: null, authMode: configuredAuthMode(), devFixtureAuth: false });
 }

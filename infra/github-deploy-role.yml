@@ -16,6 +16,9 @@ Parameters:
   SiteStackName:
     Type: String
     Default: fleet-frontend-prod
+  AuthStackName:
+    Type: String
+    Default: fleet-auth-prod
 
 Resources:
   DeployRole:
@@ -42,7 +45,9 @@ Resources:
               - Sid: ReadStackOutputs
                 Effect: Allow
                 Action: cloudformation:DescribeStacks
-                Resource: !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${SiteStackName}/*'
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${SiteStackName}/*'
+                  - !Sub 'arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${AuthStackName}/*'
               - Sid: PublishSite
                 Effect: Allow
                 Action:

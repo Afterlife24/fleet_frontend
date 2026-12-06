@@ -15,7 +15,9 @@ permissions:
 
 env:
   AWS_REGION: ap-south-1
+  AWS_ACCOUNT_ID: '796197769743'
   SITE_STACK: fleet-frontend-prod
+  AUTH_STACK: fleet-auth-prod
 
 jobs:
   deploy:
@@ -35,21 +37,26 @@ jobs:
       - name: Unit tests
         run: npm test
 
-      - name: Build
-        run: npm run build
-
       - name: Configure AWS credentials (OIDC)
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::915449292096:role/fleet-frontend-github-deploy
+          role-to-assume: arn:aws:iam::${{ env.AWS_ACCOUNT_ID }}:role/fleet-frontend-github-deploy
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Look up bucket and distribution
+      - name: Look up sign-in settings, bucket and distribution
         id: site
         run: |
-          out() { aws cloudformation describe-stacks --stack-name "$SITE_STACK" --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
-          echo "bucket=$(out BucketName)" >> "$GITHUB_OUTPUT"
-          echo "distribution=$(out DistributionId)" >> "$GITHUB_OUTPUT"
+          out() { aws cloudformation describe-stacks --stack-name "$1" --query "Stacks[0].Outputs[?OutputKey=='$2'].OutputValue" --output text; }
+          echo "bucket=$(out "$SITE_STACK" BucketName)" >> "$GITHUB_OUTPUT"
+          echo "distribution=$(out "$SITE_STACK" DistributionId)" >> "$GITHUB_OUTPUT"
+          echo "client_id=$(out "$AUTH_STACK" ClientId)" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: npm run build
+        env:
+          VITE_AUTH_MODE: oidc
+          VITE_COGNITO_REGION: ${{ env.AWS_REGION }}
+          VITE_COGNITO_CLIENT_ID: ${{ steps.site.outputs.client_id }}
 
       - name: Upload hashed assets (long cache)
         run: aws s3 sync dist "s3://${{ steps.site.outputs.bucket }}" --delete --exclude index.html --cache-control "public,max-age=31536000,immutable"

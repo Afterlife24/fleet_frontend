@@ -4,7 +4,8 @@ import { useOrgStore } from './orgStore';
 import { resetQueryCache } from '@/app/QueryProvider';
 import { useBranchStore } from './branchStore';
 import { ApiClientError, apiRequest } from '@/services/api/http';
-import { configuredAuthMode, signInWithPassword, signOut, useSessionStore } from '@/services/api/session';
+import { configuredAuthMode, signInWithCognito, signInWithPassword, signOut, useSessionStore } from '@/services/api/session';
+import { CognitoError } from '@/services/api/cognito';
 
 // Reset the branch selector to "All Branches" so a stale branch id from a
 // previous org doesn't filter the new org's data down to nothing.
@@ -256,6 +257,8 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       isAuthenticated: false,
       login: (email, password) => {
+        // Production signs in through Cognito only; the browser-only demo accounts below are for development builds.
+        if (configuredAuthMode() === 'oidc') return { success: false, error: 'Sign in with your company account.' };
         const normEmail = email.trim().toLowerCase();
 
         // 1) Built-in Johnson Arabia demo accounts (unchanged behaviour)
@@ -295,9 +298,10 @@ export const useAuthStore = create<AuthState>()(
         return { success: false, error: 'Invalid email or password' };
       },
       loginWithServer: async (email, password) => {
-        if (configuredAuthMode() === 'development-fixture') {
+        const mode = configuredAuthMode();
+        if (mode === 'development-fixture' || mode === 'oidc') {
           try {
-            const session = await signInWithPassword(email, password);
+            const session = mode === 'oidc' ? await signInWithCognito(email, password) : await signInWithPassword(email, password);
             const role = roleFromCode(session.role.code);
             if (!role) return { success: false, error: `Role "${session.role.code}" has no screens in this app` };
             const apps = await apiRequest<{ items: { appCode: string; active: boolean }[] }>('/apps', { method: 'GET' });
@@ -317,6 +321,7 @@ export const useAuthStore = create<AuthState>()(
             });
             return { success: true };
           } catch (err) {
+            if (mode === 'oidc') return { success: false, error: signInErrorMessage(err) };
             // A wrong server password falls through to the browser-only accounts; any other failure is reported
             // only when no browser account matches either.
             const local = get().login(email, password);
@@ -356,6 +361,25 @@ export const useAuthStore = create<AuthState>()(
     { name: 'fleet-auth-v2' }
   )
 );
+
+/** User-facing text for a failed production sign-in. */
+function signInErrorMessage(err: unknown): string {
+  if (err instanceof CognitoError) {
+    if (err.code === 'NotAuthorizedException' || err.code === 'UserNotFoundException') return 'Invalid email or password';
+    return err.message;
+  }
+  if (err instanceof ApiClientError) {
+    if (err.status === 401) return 'Your account is not set up in this workspace yet. Ask your administrator.';
+    return err.message;
+  }
+  return 'Sign-in failed. Please try again.';
+}
+
+// Production keeps no browser-only accounts: a user saved by an earlier build (no API identity) is signed out.
+if (configuredAuthMode() === 'oidc') {
+  const saved = useAuthStore.getState().user;
+  if (saved && !saved.apiUserId) useAuthStore.setState({ user: null, isAuthenticated: false });
+}
 
 /** Server role code -> app role, e.g. "phi-pdi-checker" -> "PHI/PDI Checker" (same rule as the server's roleCodeFromName). */
 export function roleFromCode(code: string): UserRole | undefined {

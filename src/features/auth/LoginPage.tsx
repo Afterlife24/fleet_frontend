@@ -29,6 +29,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const loginWithServer = useAuthStore((s) => s.loginWithServer);
   const showDemoLogins = configuredAuthMode() === 'development-fixture';
+  const isProduction = configuredAuthMode() === 'oidc';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -102,7 +103,7 @@ export function LoginPage() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label htmlFor="password" className="text-sm font-medium text-foreground">Password</label>
-                <span className="text-xs text-muted-foreground">Demo — any saved account</span>
+                {!isProduction && <span className="text-xs text-muted-foreground">Demo — any saved account</span>}
               </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -153,10 +154,14 @@ export function LoginPage() {
           </div>}
         </div>
 
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          New company?{' '}
-          <Link to="/signup" className="font-semibold text-primary hover:underline">Create an account</Link>
-        </p>
+        {isProduction ? (
+          <p className="mt-6 text-center text-sm text-muted-foreground">Accounts are created by your administrator.</p>
+        ) : (
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            New company?{' '}
+            <Link to="/signup" className="font-semibold text-primary hover:underline">Create an account</Link>
+          </p>
+        )}
         <p className="mt-2 text-center text-xs text-muted-foreground/70">© {BRAND.year} {BRAND.name}. All rights reserved.</p>
       </div>
     </div>
