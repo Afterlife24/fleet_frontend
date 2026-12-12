@@ -65,6 +65,16 @@ describe('Fleet screen (API)', () => {
     expect(screen.getAllByText('JLG 660SJ').length).toBeGreaterThan(0);
   });
 
+  it('shows a TPC expiry column with the date from the fleet license, or a dash when there is none', async () => {
+    api.machines.list.mockResolvedValue(page([machineDto('1', { tpcExpiresOn: '2027-06-30' }), machineDto('2', { tpcExpiresOn: null })]));
+    renderScreen(<FleetPage />);
+    expect(await screen.findByText('A-1')).toBeTruthy();
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent?.trim())).toContain('TPC expiry');
+    const row1 = screen.getByText('A-1').closest('tr') as HTMLElement;
+    const row2 = screen.getByText('A-2').closest('tr') as HTMLElement;
+    expect(row1.textContent).toMatch(/2027/);
+    expect(row2.textContent).toContain('—');
+  });
   it('shows the service-unavailable message naming /api/v1 and no machines on 503', async () => {
     api.machines.list.mockRejectedValue(unavailableError());
     renderScreen(<FleetPage />);

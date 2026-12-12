@@ -43,6 +43,7 @@ const NotFoundPage = lazy(() => import('@/features/common/NotFoundPage').then(m 
 const CustomerANIPage = lazy(() => import('@/features/customerani/CustomerANIPage').then(m => ({ default: m.CustomerANIPage })));
 const CrmPage = lazy(() => import('@/features/crm/CrmPage').then(m => ({ default: m.CrmPage })));
 const CollectionNoteRoute = lazy(() => import('@/app/collectionRoutes').then(m => ({ default: m.CollectionNoteRoute })));
+const LicensesPage = lazy(() => import('@/features/licenses/LicensesPage').then(m => ({ default: m.LicensesPage })));
 const ThirdPartyServicesPage = lazy(() => import('@/features/thirdparty/ThirdPartyServicesPage').then(m => ({ default: m.ThirdPartyServicesPage })));
 const InvoicePage = lazy(() => import('@/features/documents/InvoicePage').then(m => ({ default: m.InvoicePage })));
 const HireAgreementPage = lazy(() => import('@/features/documents/HireAgreementPage').then(m => ({ default: m.HireAgreementPage })));
@@ -160,7 +161,9 @@ export function AppRouter() {
           <Route path="/docs/lpo" element={<AppGuard><Suspense fallback={<LoadingState />}><LpoPage /></Suspense></AppGuard>} />
           <Route path="/docs/delivery-note" element={<AppGuard><Suspense fallback={<LoadingState />}><DeliveryNotePage /></Suspense></AppGuard>} />
           <Route path="/docs/collection-note" element={<AppGuard><Suspense fallback={<LoadingState />}><CollectionNoteRoute /></Suspense></AppGuard>} />
-          <Route path="/docs/third-party-services" element={<AppGuard><Suspense fallback={<LoadingState />}><ThirdPartyServicesPage /></Suspense></AppGuard>} />
+          <Route path="/docs/third-party-licenses" element={<AppGuard><Suspense fallback={<LoadingState />}><LicensesPage /></Suspense></AppGuard>} />
+        {/* Third-party service reports: no sidebar item any more, reached from Collection Notes. */}
+        <Route path="/docs/third-party-services" element={<AppGuard><Suspense fallback={<LoadingState />}><ThirdPartyServicesPage /></Suspense></AppGuard>} />
           <Route path="/docs/invoice" element={<AppGuard><Suspense fallback={<LoadingState />}><InvoicePage /></Suspense></AppGuard>} />
           <Route path="/docs/soa" element={<AppGuard><Suspense fallback={<LoadingState />}><DocumentAppPage appId="soa" /></Suspense></AppGuard>} />
           <Route path="/docs/payment-receipt" element={<AppGuard><Suspense fallback={<LoadingState />}><DocumentAppPage appId="payment_receipt" /></Suspense></AppGuard>} />

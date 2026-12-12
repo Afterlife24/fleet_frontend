@@ -16,6 +16,10 @@ vi.mock('@/services/api/customers', () => ({ customersApi: api.customers }));
 vi.mock('@/services/api/quotations', () => ({ quotationsApi: api.quotations }));
 vi.mock('@/services/api/hireAgreements', () => ({ hireAgreementsApi: api.agreements }));
 vi.mock('@/services/api/company', () => ({ branchesApi: api.branches }));
+vi.mock('@/hooks/useApiResources', async (orig) => ({
+  ...(await orig<typeof import('@/hooks/useApiResources')>()),
+  useFleetMachines: () => ({ isLoading: false, data: [{ id: 'm-1', assetNumber: 'A-1', fleetNo: 'XYZ-007', make: 'JLG', model: '600S', status: 'Available' }] }),
+}));
 
 import { useAuthStore, type AuthUser } from '@/store/authStore';
 import { useCrmStore } from '@/store/crmStore';
@@ -130,11 +134,16 @@ describe('CRM create picks an existing API customer', () => {
     fireEvent.change(await screen.findByLabelText('Customer'), { target: { value: 'c-1' } });
     fireEvent.change(screen.getByPlaceholderText(/ABC Company - Boom Lift Hire/), { target: { value: 'Variant name test' } });
     fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '1200' } });
+    fireEvent.change(screen.getByLabelText('Fleet'), { target: { value: 'm-1' } });
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-10' } });
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-03-09' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
     await waitFor(() => expect(toasts.success).toHaveBeenCalled());
     const [body, submissionId] = api.quotations.create.mock.calls[0];
-    expect(body).toMatchObject({ customerId: 'c-1', opportunity: 'Variant name test', amount: 1200 });
+    expect(body).toMatchObject({
+      customerId: 'c-1', opportunity: 'Variant name test', amount: 1200, machineId: 'm-1', hireStartDate: '2026-12-10', hireEndDate: '2027-03-09',
+    });
     expect(typeof submissionId).toBe('string');
     expect(api.customers.create).not.toHaveBeenCalled(); // no customer is invented by the browser
   });
@@ -146,6 +155,9 @@ describe('CRM create picks an existing API customer', () => {
     fireEvent.change(await screen.findByLabelText('Customer'), { target: { value: 'c-1' } });
     fireEvent.change(screen.getByPlaceholderText(/ABC Company - Boom Lift Hire/), { target: { value: 'Keep me' } });
     fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '99' } });
+    fireEvent.change(screen.getByLabelText('Fleet'), { target: { value: 'm-1' } });
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-10' } });
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-03-09' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
 
     const err = await screen.findByTestId('api-error');

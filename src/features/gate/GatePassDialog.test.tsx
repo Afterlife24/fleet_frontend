@@ -4,7 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 
 const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), warning: vi.fn() }));
-vi.mock('@/lib/toast-helper', () => ({
+// Driver and vehicle dropdowns read the Transport lists.
+vi.mock('@/hooks/api/useTransportApi', () => ({
+  useApiDrivers: () => ({ isLoading: false, data: ['Ali', 'Omar', 'KLM'].map((name, i) => ({ id: `d-${i}`, name, phone: '+971 50 000 000' + i })) }),
+  useApiTransportVehicles: () => ({ isLoading: false, data: [{ id: 'v-1', registrationNo: 'ABC-1234', vehicleType: 'Low Bed' }] }),
+}));vi.mock('@/lib/toast-helper', () => ({
   toastSuccess: toasts.success, toastError: toasts.error, toastWarning: toasts.warning, toastInfo: vi.fn(),
 }));
 

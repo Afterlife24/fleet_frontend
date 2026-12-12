@@ -216,6 +216,14 @@ export function useUpdateMqdReport() {
   });
 }
 
+/** Completes (locks) an MQD report. */
+export function useCompleteMqdReport() {
+  const inv = useInvalidateCollection();
+  return useMutation({
+    mutationFn: ({ id, rowVersion }: { id: string; rowVersion: number }) => mqdReportsApi.complete(id, rowVersion),
+    onSuccess: inv.docs,
+  });
+}
 export function fetchMqdReport(id: string): Promise<MqdReportDto> {
   return mqdReportsApi.get(id);
 }

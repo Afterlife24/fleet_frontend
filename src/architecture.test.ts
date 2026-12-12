@@ -147,12 +147,12 @@ describe('architecture: plugin boundaries', () => {
     });
   }
 
-  it('third_party_services app exists with its path and no depends', () => {
+  it('third_party_services app (Third Party Licenses) exists with its path and no depends', () => {
     const source = read('constants/apps.ts');
     const part = source.split(/\n\s*\{\s*\n?\s*id:\s*'third_party_services'/)[1];
     expect(part).toBeDefined();
     const block = part.split(/\n\s*\},?\s*\n/)[0];
-    expect(block).toContain("'/docs/third-party-services'");
+    expect(block).toContain("'/docs/third-party-licenses'");
     expect(block).not.toMatch(/depends:/);
   });
 

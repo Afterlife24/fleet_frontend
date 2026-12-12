@@ -100,6 +100,9 @@ export function mqdFromDto(dto: MqdReportDto, ctx: DocMapContext): MqdRecord {
     hirer: dto.hirerName,
     fields,
     photoKeys: [],
+    completed: dto.status === 'Completed',
+    completedAt: dto.completedAt ?? undefined,
+    completedByName: dto.completedByName ?? undefined,
   };
 }
 

@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DataTable, type Column } from '@/components/tables/DataTable';
 import { StatusBadge } from '@/components/common/StatusBadge';
@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/common/EmptyState';
 import { ApiErrorNotice, ApiSessionGate, describeApiError, errorText } from '@/components/common/ApiStatus';
 import {
-  fetchAgreement, useCreateAgreement, useCrmData, useCustomerRecords, useSubmission, useUpdateAgreement,
+  fetchAgreement, useCreateAgreement, useCrmData, useCustomerRecords, useFleetMachines, useSubmission, useUpdateAgreement,
 } from '@/hooks/useApiResources';
 import { agreementFromDto } from '@/services/api/mappers';
 import { HireAgreementInUseError, findAllocationsForAgreement } from '@/services/hireLink';
@@ -16,6 +16,8 @@ import type { HireAgreement } from '@/types/hireagreement';
 import type { HireAgreementCreateDto, HireAgreementUpdateDto } from '@/types/api';
 import type { CustomerANI } from '@/types/customerani';
 import { cn } from '@/lib/utils';
+import { ValueSelect } from '@/components/common/ValueSelect';
+import { PAYMENT_METHODS } from '@/constants/paymentMethods';
 import { Plus, Download, ArrowLeft, FileText, Trash2 } from 'lucide-react';
 import { toastSuccess, toastError } from '@/lib/toast-helper';
 
@@ -43,7 +45,7 @@ function emptyForm(org: { name?: string; tradeLicense?: string; companyTrn?: str
     quantity: 1, capacity: '', workingHeight: '',
     deliveryLocation: '', hireStartDate: '', hireEndDate: '', hireDuration: '30 days',
     monthlyRental: 0, transportationCharges: 0, subtotal: 0, vat: 0, totalAmount: 0,
-    paymentTerms: '30 Days', securityDeposit: 0, paymentMethod: 'Bank Transfer',
+    paymentTerms: '30 Days', securityDeposit: 0, paymentMethod: 'Bank transfer',
   };
 }
 
@@ -77,6 +79,7 @@ function HireAgreementScreen() {
 
   const agreements = crm.data?.agreements;
   const customers = customerQuery.data ?? [];
+  const fleetQuery = useFleetMachines();
   const isLoading = crm.isLoading;
 
   const user = useAuthStore((s) => s.user);
@@ -160,11 +163,22 @@ function HireAgreementScreen() {
     }
   };
 
+  // Fleet dropdown: the machines; picking one fills the equipment fields from the machine (same as CRM New quotation).
+  const fleetOptions = (fleetQuery.data ?? [])
+    .map((m) => ({ value: m.id, label: `${m.fleetNo || m.assetNumber} · ${m.make} ${m.model}` }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  const handleFleetSelect = (machineId: string) => {
+    const m = (fleetQuery.data ?? []).find((x) => x.id === machineId);
+    setForm((prev) => (m
+      ? { ...prev, machineId: m.id, equipmentName: m.make, equipmentModel: m.model, serialNumber: m.serialNumber }
+      : { ...prev, machineId: undefined }));
+  };
   const equipmentFields = (): HireAgreementUpdateDto => ({
     agreementDate: form.date || undefined,
     equipmentName: form.equipmentName ?? '',
     equipmentModel: form.equipmentModel ?? '',
     serialNumber: form.serialNumber ?? '',
+    machineId: form.machineId || null,
     quantity: Number(form.quantity ?? 1),
     capacity: form.capacity ?? '',
     workingHeight: form.workingHeight ?? '',
@@ -485,19 +499,15 @@ function HireAgreementScreen() {
                 <tr>
                   <td className="border border-gray-200 px-3 py-1.5 font-medium">Customer ID</td>
                   <td className="border border-gray-200 px-3 py-1.5">
-                    <input
-                      className="w-full border-b border-gray-300 bg-transparent focus:outline-none print:border-none"
+                    <ValueSelect
+                      ariaLabel="Customer ID"
+                      className="h-8 border-0 border-b border-gray-300 rounded-none bg-transparent px-0 shadow-none print:appearance-none"
                       value={f.customerId ?? ''}
-                      readOnly={isEditing}
-                      onChange={(e) => handleCustomerIdChange(e.target.value)}
-                      placeholder="Auto-filled from Customer Name…"
-                      list="customer-id-list"
+                      disabled={isEditing}
+                      onChange={handleCustomerIdChange}
+                      placeholder="— Select Customer ID —"
+                      options={(customers as CustomerANI[] ?? []).map((c) => ({ value: c.customerId, label: `${c.customerId} · ${c.customerName}` }))}
                     />
-                    <datalist id="customer-id-list">
-                      {(customers as CustomerANI[] ?? []).map((c) => (
-                        <option key={c.id} value={c.customerId}>{c.customerName}</option>
-                      ))}
-                    </datalist>
                   </td>
                 </tr>
                 {([
@@ -538,6 +548,20 @@ function HireAgreementScreen() {
                 </tr>
               </thead>
               <tbody>
+                {/* Fleet: picking one fills the equipment name, model and serial number below. */}
+                <tr className="print:hidden">
+                  <td className="border border-gray-200 px-3 py-1.5 font-medium">Fleet</td>
+                  <td className="border border-gray-200 px-3 py-1.5">
+                    <ValueSelect
+                      ariaLabel="Fleet"
+                      className="h-8 border-0 border-b border-gray-300 rounded-none bg-transparent px-0 shadow-none"
+                      value={f.machineId ?? ''}
+                      onChange={handleFleetSelect}
+                      placeholder={fleetQuery.isLoading ? 'Loading fleet...' : '— Select Fleet —'}
+                      options={fleetOptions}
+                    />
+                  </td>
+                </tr>
                 {([
                   ['Equipment Name', 'equipmentName'],
                   ['Equipment Model', 'equipmentModel'],
@@ -559,6 +583,8 @@ function HireAgreementScreen() {
                         value={String(f[key] ?? '')}
                         onChange={(e) => setField(key, (key === 'quantity' ? Number(e.target.value) : e.target.value) as any)}
                         placeholder={label}
+                        // Filled from the chosen fleet; change the fleet instead of typing.
+                        readOnly={!!f.machineId && (key === 'equipmentName' || key === 'equipmentModel' || key === 'serialNumber')}
                       />
                     </td>
                   </tr>
@@ -626,12 +652,23 @@ function HireAgreementScreen() {
                   <tr key={key} className="even:bg-gray-50">
                     <td className="border border-gray-200 px-3 py-1.5 font-semibold w-48">{label}</td>
                     <td className="border border-gray-200 px-3 py-1.5">
-                      <input
-                        type={key === 'securityDeposit' ? 'number' : 'text'}
-                        className="w-full border-b border-gray-300 bg-transparent focus:outline-none print:border-none"
-                        value={String(f[key] ?? '')}
-                        onChange={(e) => setField(key, (key === 'securityDeposit' ? Number(e.target.value) : e.target.value) as any)}
-                      />
+                      {key === 'paymentMethod' ? (
+                        <ValueSelect
+                          ariaLabel="Payment Method"
+                          className="h-8 border-0 border-b border-gray-300 rounded-none bg-transparent px-0 shadow-none print:appearance-none"
+                          value={String(f.paymentMethod ?? '')}
+                          onChange={(v) => setField('paymentMethod', v)}
+                          placeholder="— Select Payment Method —"
+                          options={PAYMENT_METHODS.map((m) => ({ value: m }))}
+                        />
+                      ) : (
+                        <input
+                          type={key === 'securityDeposit' ? 'number' : 'text'}
+                          className="w-full border-b border-gray-300 bg-transparent focus:outline-none print:border-none"
+                          value={String(f[key] ?? '')}
+                          onChange={(e) => setField(key, (key === 'securityDeposit' ? Number(e.target.value) : e.target.value) as any)}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}

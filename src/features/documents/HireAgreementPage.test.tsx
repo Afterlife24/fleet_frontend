@@ -18,6 +18,11 @@ vi.mock('@/services/api/quotations', () => ({ quotationsApi: api.quotations }));
 vi.mock('@/services/api/customers', () => ({ customersApi: api.customers }));
 vi.mock('@/services/api/hireAgreements', () => ({ hireAgreementsApi: api.agreements }));
 vi.mock('@/services/api/company', () => ({ branchesApi: api.branches }));
+// Fleet dropdown on the agreement.
+vi.mock('@/hooks/useApiResources', async (orig) => ({
+  ...(await orig<typeof import('@/hooks/useApiResources')>()),
+  useFleetMachines: () => ({ isLoading: false, data: [{ id: 'm-7', assetNumber: 'AST-007', fleetNo: 'XYZ-007', make: 'JLG', model: '600S', serialNumber: 'SN-007' }] }),
+}));
 
 import { toastError, toastSuccess } from '@/lib/toast-helper';
 import { HireAgreementPage } from './HireAgreementPage';
@@ -108,6 +113,24 @@ describe('HireAgreementPage (API)', () => {
     expect(toastSuccess).toHaveBeenCalledWith('Agreement created');
   });
 
+  it('fills the equipment from the chosen fleet, offers payment methods as a list, and sends the fleet id', async () => {
+    api.agreements.create.mockResolvedValue(agreementDto('ha9', 'q1'));
+    renderScreen(<HireAgreementPage />);
+    await startNewAgreement();
+    fireEvent.change(screen.getByLabelText('Fleet'), { target: { value: 'm-7' } });
+    const serial = screen.getByPlaceholderText('Serial Number') as HTMLInputElement;
+    expect(serial.value).toBe('SN-007');
+    expect(serial.readOnly).toBe(true);
+    expect((screen.getByPlaceholderText('Equipment Model') as HTMLInputElement).value).toBe('600S');
+    const method = screen.getByLabelText('Payment Method') as HTMLSelectElement;
+    expect(Array.from(method.options).map((o) => o.value)).toEqual(['', 'Bank transfer', 'Cheque', 'Cash', 'Card', 'Credit']);
+    fireEvent.change(method, { target: { value: 'Cheque' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.agreements.create).toHaveBeenCalledTimes(1));
+    expect(api.agreements.create.mock.calls[0][0]).toMatchObject({
+      machineId: 'm-7', equipmentName: 'JLG', equipmentModel: '600S', serialNumber: 'SN-007', paymentMethod: 'Cheque',
+    });
+  });
   it('on AGREEMENT_EXISTS shows the server message, keeps the values and offers the existing agreement', async () => {
     api.agreements.list.mockResolvedValue(page([agreementDto('ha1', 'q1')]));
     api.agreements.create.mockRejectedValue(new ApiClientError({

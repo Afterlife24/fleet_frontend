@@ -215,6 +215,7 @@ export function agreementFromDto(dto: HireAgreementDto, ctx: AgreementMapContext
     equipmentName: dto.equipmentName ?? '',
     equipmentModel: dto.equipmentModel ?? '',
     serialNumber: dto.serialNumber ?? '',
+    machineId: dto.machineId ?? undefined,
     quantity: dto.quantity,
     capacity: dto.capacity,
     workingHeight: dto.workingHeight,

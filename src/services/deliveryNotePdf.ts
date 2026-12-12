@@ -6,7 +6,8 @@ import type { Booking } from '@/types/booking';
 
 export const DN_TEMPLATE_VERSION = 'dn-1';
 // 2: adds the delivery QR (company, note, customer code, fleet number) and the customer code.
-export const DN_SNAPSHOT_SCHEMA_VERSION = '2';
+// 3: the QR holds the QT number, delivery date and fleet number (no customer code); adds the QT number.
+export const DN_SNAPSHOT_SCHEMA_VERSION = '3';
 
 export interface DeliveryNoteSnapshot extends Record<string, unknown> {
   number: string;
@@ -19,6 +20,8 @@ export interface DeliveryNoteSnapshot extends Record<string, unknown> {
   /** Delivery QR text; scanned by the Site Supervisor to confirm the delivery. */
   qrPayload: string;
   customerCode: string;
+  /** Quotation number printed under the QR (the booking reference for a booking without a quotation). */
+  qtNumber: string;
   booking: {
     reference: string;
     customerName: string;
@@ -44,6 +47,7 @@ export function deliveryNoteSnapshot(dn: DeliveryNoteDto, booking: Booking | und
     notes: dn.notes,
     qrPayload: dn.qrPayload,
     customerCode: dn.customerCode,
+    qtNumber: dn.qtNumber ?? dn.bookingReference,
     booking: {
       reference: dn.bookingReference,
       customerName: booking?.customerName ?? '',
@@ -97,7 +101,7 @@ export function deliveryNoteContent(s: DeliveryNoteSnapshot): PdfContent {
       },
     ],
     qr: s.qrPayload,
-    qrCaption: `${s.booking.fleetNo} · ${s.customerCode}`,
+    qrCaption: `${s.qtNumber} \u00B7 ${s.noteDate} \u00B7 ${s.booking.fleetNo}`,
     signatures: ['Driver Signature', 'Received By (Customer)', 'Authorised Signatory'],
   };
 }

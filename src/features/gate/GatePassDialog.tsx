@@ -16,6 +16,7 @@ import type { GateDirection, GatePassCreateDto, GatePassDto, GatePurpose, Resolv
 import { PURPOSE_LABEL } from '@/services/api/gateMappers';
 import { CAMERA_MESSAGES, type CameraErrorCode } from '@/services/gateCore';
 import { QrScanner } from './QrScanner';
+import { DriverSelect, VehicleSelect } from '@/components/common/ValueSelect';
 
 // REF-06 §5.1 Gate Capture. A scan is resolved by the server (strict); the pass is created Pending and has no
 // physical effect until it is completed. Manual entry is the authorized fallback and is recorded as Manual.
@@ -366,11 +367,11 @@ export function GatePassDialog({ open, onClose, onOpenPass }: GatePassDialogProp
 
               <div className="space-y-1">
                 <Label htmlFor="gate-driver">Driver*</Label>
-                <Input id="gate-driver" value={driverName} onChange={(e) => setDriverName(e.target.value)} placeholder="Driver name" />
+                <DriverSelect id="gate-driver" value={driverName} onChange={setDriverName} />
               </div>
               <div className="space-y-1">
                 <Label htmlFor="gate-plate">Truck Plate</Label>
-                <Input id="gate-plate" value={truckPlate} onChange={(e) => setTruckPlate(e.target.value)} placeholder="ABC-1234" />
+                <VehicleSelect id="gate-plate" value={truckPlate} onChange={setTruckPlate} />
               </div>
               {direction === 'IN' && (
                 <div className="space-y-1">

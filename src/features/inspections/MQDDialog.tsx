@@ -10,14 +10,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { ApiErrorNotice, describeApiError, errorText } from '@/components/common/ApiStatus';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
 import { Camera } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSubmission } from '@/hooks/useApiResources';
 import {
-  MQD_FORM_SCHEMA_VERSION, attachMqdPhoto, fetchMqdReport, useCollectionWorld, useCreateMqdReport, useUpdateMqdReport,
+  MQD_FORM_SCHEMA_VERSION, attachMqdPhoto, fetchMqdReport, useCollectionWorld, useCompleteMqdReport, useCreateMqdReport,
+  useUpdateMqdReport,
 } from '@/hooks/api/useCollectionApi';
 import { mqdFromDto } from '@/services/api/collectionMappers';
 import { browserOrgId } from '@/services/api/readAdapters';
 import type { MqdRecord } from '@/types/collection';
+import { ValueSelect } from '@/components/common/ValueSelect';
 
 // REF-15 Machine Quality Document: header, photos, notes and the damage and shortage acknowledgement.
 const mqdSchema = z.object({
@@ -59,7 +61,23 @@ const mqdSchema = z.object({
 type MQDFormData = z.infer<typeof mqdSchema>;
 
 // @hookform/resolvers 3.x cannot read zod 4 errors, so the schema result is mapped to field errors here.
-const mqdResolver: Resolver<MQDFormData> = async (values) => {
+// Save keeps a draft, so it only needs what the server requires (the header); every other field is checked on Complete.
+const mqdDraftSchema = z.object({
+  date: z.string().min(1, 'Date required'),
+  bookingId: z.string().min(1, 'Booking required'),
+  phase: z.enum(['HIRE', 'COLLECTION']),
+  collectionNoteId: z.string().optional(),
+  hirer: z.string().trim().min(1, 'Hirer required'),
+}).passthrough().superRefine((v, ctx) => {
+  if (v.phase === 'COLLECTION' && !v.collectionNoteId) {
+    ctx.addIssue({ code: 'custom', path: ['collectionNoteId'], message: 'Collection note required for a collection MQD' });
+  }
+});
+const resolverFor = (isComplete: () => boolean): Resolver<MQDFormData> => async (values) => {
+  if (!isComplete()) {
+    const draft = mqdDraftSchema.safeParse(values);
+    if (draft.success) return { values: values as MQDFormData, errors: {} };
+  }
   const parsed = mqdSchema.safeParse(values);
   if (parsed.success) return { values: parsed.data, errors: {} };
   const errors: Record<string, { type: string; message: string }> = {};
@@ -133,14 +151,18 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
   const notes = useMemo(() => world.data?.notes ?? [], [world.data]);
   const createMqd = useCreateMqdReport();
   const updateMqd = useUpdateMqdReport();
+  const completeMqd = useCompleteMqdReport();
   const submission = useSubmission();
+  /** Which footer button submitted the form: Save keeps the MQD editable, Complete locks it. */
+  const intent = useRef<'save' | 'complete'>('save');
+  const locked = !!record?.completed;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [reloading, setReloading] = useState(false);
   const [latestRowVersion, setLatestRowVersion] = useState<number | null>(null);
 
   const form = useForm<MQDFormData>({
-    resolver: mqdResolver,
+    resolver: resolverFor(() => intent.current === 'complete'),
     defaultValues: defaultsFor(record),
   });
 
@@ -155,6 +177,11 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
 
   const phase = form.watch('phase');
   const bookingId = form.watch('bookingId');
+  // Hirer: the customers of the bookings the user can see; the selected booking's customer is filled in by default.
+  const hirerOptions = useMemo(
+    () => [...new Set(bookings.map((b) => b.customerName).filter((n): n is string => !!n))].sort().map((n) => ({ value: n })),
+    [bookings],
+  );
   const noteOptions = notes.filter((n) => n.bookingId === bookingId && n.status !== 'Cancelled');
 
   const reload = async () => {
@@ -171,6 +198,9 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
   };
 
   const onSubmit = async (data: MQDFormData) => {
+    if (locked) return;
+    const completing = intent.current === 'complete';
+    if (completing && !window.confirm('After completing, this MQD cannot be edited. Complete now?')) return;
     // Photos are checked first so nothing is saved when one cannot be stored.
     const photos = PHOTO_KEYS.flatMap((k) => (data[k] ? [{ key: k, file: data[k] as File }] : []));
     const badPhoto = photos.find((p) => !PHOTO_MIME.includes(p.file.type));
@@ -187,6 +217,7 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
       fields.offHireHirerSign = String(data.offHireHirerSign);
       let saved: MqdRecord;
       let reportId: string;
+      let savedVersion: number;
       if (record) {
         const dto = await updateMqd.mutateAsync({
           id: record.id,
@@ -194,6 +225,7 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
           patch: { reportDate: data.date, hirerName: data.hirer.trim(), fields },
         });
         reportId = dto.id;
+        savedVersion = dto.rowVersion;
         saved = mqdFromDto(dto, { orgId: browserOrgId(), bookings: new Map(bookings.map((b) => [b.id, b])) });
       } else {
         const dto = await createMqd.mutateAsync({
@@ -210,6 +242,7 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
         });
         submission.renew();
         reportId = dto.id;
+        savedVersion = dto.rowVersion;
         saved = mqdFromDto(dto, { orgId: browserOrgId(), bookings: new Map(bookings.map((b) => [b.id, b])) });
       }
       // The report is saved; photo failures are reported without discarding it.
@@ -223,8 +256,21 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
           failed.push(`${p.key}: ${errorText(err)}`);
         }
       }
-      if (failed.length > 0) toastError(`MQD saved, but ${failed.length} photo(s) were not stored. ${failed[0]}`);
-      else toastSuccess('MQD completed: condition record saved');
+      if (failed.length > 0) {
+        // Not completed: the MQD stays editable so the missing photos can be added.
+        toastError(`MQD saved${completing ? ' but not completed' : ''}: ${failed.length} photo(s) were not stored. ${failed[0]}`);
+      } else if (completing) {
+        try {
+          const done = await completeMqd.mutateAsync({ id: reportId, rowVersion: savedVersion });
+          saved = mqdFromDto(done, { orgId: browserOrgId(), bookings: new Map(bookings.map((b) => [b.id, b])) });
+          toastSuccess('MQD completed: it can no longer be edited');
+        } catch (err) {
+          // The values are saved; only the lock failed. Open the MQD again to complete it.
+          toastError(`MQD saved but not completed: ${errorText(err)}`);
+        }
+      } else {
+        toastSuccess('MQD saved: you can come back and edit it');
+      }
       onSaved?.(saved);
       form.reset();
       onClose();
@@ -250,10 +296,19 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
           <DialogTitle>MQD: Machine Quality Document (REF-15)</DialogTitle>
           <DialogDescription>
             Visual condition record at delivery (On Hire) and return (Off Hire). 10 photos + notes + dual sign-off.
+            Save keeps it editable; Complete locks it.
           </DialogDescription>
         </DialogHeader>
+        {locked && (
+          <div role="status" data-testid="mqd-completed" className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+            Completed{record?.completedAt ? ` · ${new Date(record.completedAt).toLocaleString()}` : ''}
+            {record?.completedByName ? ` · ${record.completedByName}` : ''}. This MQD is locked and cannot be edited.
+          </div>
+        )}
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            {/* A completed MQD is read-only: the fieldset disables every input, select, checkbox and photo picker. */}
+            <fieldset disabled={locked} className="space-y-6">
             {/* HEADER */}
             <Card className="p-4 bg-muted/30">
               <h3 className="text-sm font-semibold mb-3">Header Information</h3>
@@ -326,7 +381,12 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
                 <FormField control={form.control} name="hirer" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Hirer*</FormLabel>
-                    <FormControl><Input placeholder="Hirer name" {...field} /></FormControl>
+                    <FormControl>
+                      <ValueSelect
+                        ariaLabel="Hirer" value={field.value ?? ''} onChange={field.onChange} placeholder="Select the hirer"
+                        options={hirerOptions}
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
@@ -544,15 +604,25 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
                 </div>
               </div>
             </Card>
+            </fieldset>
 
             {error != null && (
               <ApiErrorNotice error={error} onReload={record ? () => void reload() : undefined} reloading={reloading} />
             )}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-              <Button type="submit" disabled={submitting}>
-                {submitting ? 'Submitting...' : 'Complete MQD'}
-              </Button>
+              {locked ? (
+                <Button type="button" onClick={onClose}>Close</Button>
+              ) : (
+                <>
+                  <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+                  <Button type="submit" variant="outline" disabled={submitting} onClick={() => { intent.current = 'save'; }}>
+                    {submitting && intent.current === 'save' ? 'Saving...' : 'Save'}
+                  </Button>
+                  <Button type="submit" disabled={submitting} onClick={() => { intent.current = 'complete'; }}>
+                    {submitting && intent.current === 'complete' ? 'Completing...' : 'Complete MQD'}
+                  </Button>
+                </>
+              )}
             </DialogFooter>
           </form>
         </Form>

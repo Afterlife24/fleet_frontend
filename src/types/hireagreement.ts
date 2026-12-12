@@ -1,4 +1,4 @@
-﻿export type HireAgreementStatus = 'Draft' | 'Active' | 'Completed' | 'Cancelled';
+export type HireAgreementStatus = 'Draft' | 'Active' | 'Completed' | 'Cancelled';
 
 export type SeedHireAgreement = Omit<HireAgreement, 'orgId' | 'quotationId'>;
 
@@ -31,6 +31,8 @@ export interface HireAgreement {
   equipmentName: string;
   equipmentModel: string;
   serialNumber: string;
+  /** API machine id of the fleet chosen from the fleet list (optional on older agreements). */
+  machineId?: string;
   quantity: number;
   capacity: string;
   workingHeight: string;

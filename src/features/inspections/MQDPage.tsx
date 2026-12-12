@@ -34,6 +34,7 @@ interface Row {
   hirer: string;
   collectionNo: string;
   date: string;
+  status: 'Draft' | 'Completed';
 }
 
 function MqdReports() {
@@ -59,6 +60,7 @@ function MqdReports() {
       hirer: r.hirer,
       collectionNo: (r.cnId ? notes.find((n) => n.id === r.cnId)?.number : undefined) ?? '',
       date: r.date,
+      status: r.completed ? 'Completed' : 'Draft',
     })),
     [records, notes],
   );
@@ -137,6 +139,12 @@ function MqdReports() {
   const columns: Column<Row>[] = [
     { key: 'reference', header: 'Reference', sortable: true, sortAccessor: (r) => r.reference, render: (r) => <span className="font-medium text-foreground">{r.reference}</span> },
     { key: 'phase', header: 'Phase', sortable: true, sortAccessor: (r) => r.phase, render: (r) => <StatusBadge status={r.phase} size="sm" /> },
+    {
+      key: 'status', header: 'Status', sortable: true, sortAccessor: (r) => r.status,
+      render: (r) => r.status === 'Completed'
+        ? <span className="text-xs font-medium text-emerald-700">Completed</span>
+        : <span className="text-xs text-muted-foreground">Draft</span>,
+    },
     { key: 'fleetNo', header: 'Fleet No', sortable: true, sortAccessor: (r) => r.fleetNo, render: (r) => <span className="text-foreground">{r.fleetNo || '—'}</span> },
     { key: 'hirer', header: 'Hirer', sortable: true, sortAccessor: (r) => r.hirer, render: (r) => <span className="text-muted-foreground">{r.hirer || '—'}</span> },
     { key: 'collectionNo', header: 'Collection Note', sortable: true, sortAccessor: (r) => r.collectionNo, render: (r) => <span className="text-muted-foreground">{r.collectionNo || '—'}</span> },
@@ -145,7 +153,9 @@ function MqdReports() {
       key: 'actions', header: 'Actions',
       render: (r) => (
         <div className="flex flex-wrap gap-1" onClick={(e) => e.stopPropagation()}>
-          <Button variant="outline" size="sm" onClick={() => { setEditing(r.record); setDialogOpen(true); }}>Edit</Button>
+          <Button variant="outline" size="sm" onClick={() => { setEditing(r.record); setDialogOpen(true); }}>
+            {r.status === 'Completed' ? 'View' : 'Edit'}
+          </Button>
           <Button variant="outline" size="sm" onClick={() => void download(r.record)}>Download MQD PDF</Button>
           <Button
             variant="outline" size="sm" disabled={attachSigned.isPending}
