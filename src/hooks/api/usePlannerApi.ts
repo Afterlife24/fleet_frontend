@@ -238,7 +238,7 @@ export function useGenerateDeliveryNotePdf() {
     mutationFn: async ({ dn, booking, submissionId }: { dn: DeliveryNoteDto; booking: Booking | undefined; submissionId: string }) => {
       const snapshot = deliveryNoteSnapshot(dn, booking);
       const blob = await deliveryNotePdf(snapshot);
-      const uploaded = await filesApi.upload(blob, `${dn.number}.pdf`, 'application/pdf', { source: 'app-generated' });
+      const uploaded = await filesApi.upload(blob, `${dn.number}.pdf`, 'application/pdf');
       await waitForCleanFile(uploaded.id);
       return documentsApi.generate({
         documentType: 'DN', ownerId: dn.id, templateVersion: DN_TEMPLATE_VERSION,

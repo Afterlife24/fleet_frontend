@@ -8,15 +8,15 @@ import { FileScanError, SCAN_WAIT_TIMEOUT_MS, filesApi, waitUntilScanned } from 
 describe('filesApi.upload', () => {
   beforeEach(() => h.request.mockReset().mockResolvedValue({ id: 'f-1' }));
 
-  it('sends only the filename for a file the user chose, so it goes through the scanner', async () => {
+  it('sends only the filename, so the file goes through the scanner', async () => {
     await filesApi.upload(new Blob(['x']), 'signed.pdf', 'application/pdf');
     expect(h.request.mock.calls[0][1].query).toEqual({ filename: 'signed.pdf' });
   });
 
-  it('marks a PDF built by the app with source=app-generated', async () => {
-    await filesApi.upload(new Blob(['x']), 'DN-1.pdf', 'application/pdf', { source: 'app-generated' });
-    expect(h.request.mock.calls[0][1].query).toEqual({ filename: 'DN-1.pdf', source: 'app-generated' });
-    expect(h.request.mock.calls[0][1]).not.toHaveProperty('source');
+  it('has no way to ask the server to skip the scan', async () => {
+    // An extra option is ignored: nothing but the filename ever reaches the query.
+    await filesApi.upload(new Blob(['x']), 'DN-1.pdf', 'application/pdf', { source: 'app-generated' } as never);
+    expect(h.request.mock.calls[0][1].query).toEqual({ filename: 'DN-1.pdf' });
   });
 });
 
