@@ -15,7 +15,19 @@ const api = vi.hoisted(() => ({
   branches: { list: vi.fn() },
 }));
 vi.mock('@/services/api/customerLpos', () => ({ customerLposApi: api.lpos }));
-vi.mock('@/services/api/files', () => ({ filesApi: api.files }));
+// Keep the real exports (FileScanError, ...) and make the scan wait read the fake file service of this test.
+vi.mock('@/services/api/files', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/services/api/files')>();
+  return {
+    ...actual,
+    filesApi: api.files,
+    waitUntilScanned: async (id: string) => {
+      const file = await api.files.get(id);
+      if (file.scanStatus !== 'Clean') throw new actual.FileScanError('rejected', `The file was ${file.scanStatus}.`);
+      return file;
+    },
+  };
+});
 vi.mock('@/services/api/quotations', () => ({ quotationsApi: api.quotations }));
 vi.mock('@/services/api/customers', () => ({ customersApi: api.customers }));
 vi.mock('@/services/api/hireAgreements', () => ({ hireAgreementsApi: api.agreements }));

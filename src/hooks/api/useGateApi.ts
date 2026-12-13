@@ -11,7 +11,7 @@ import { bookingsApi, type BookingDto } from '@/services/api/bookings';
 import {
   documentsApi, evidenceApi, type EvidenceDto,
 } from '@/services/api/documents';
-import { filesApi } from '@/services/api/files';
+import { filesApi, waitUntilScanned } from '@/services/api/files';
 import {
   gateApi, inspectionsApi,
   type GatePassCreateDto, type GatePassDto, type GatePassFilters, type InspectionAnswerInput, type InspectionDto,
@@ -200,22 +200,11 @@ export function usePassEvidence(passId: string | null) {
 
 // ── Evidence photos ─────────────────────────────────────────────────────────
 
-const SCAN_POLLS = 8;
-const SCAN_WAIT_MS = 1000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const PHOTO_MIME: readonly string[] = ['image/png', 'image/jpeg'];
 
 /** Waits until the uploaded file is scanned Clean; an evidence row can only point at a Clean file. */
 async function waitUntilClean(fileId: string): Promise<void> {
-  for (let i = 0; i < SCAN_POLLS; i++) {
-    const f = await filesApi.get(fileId);
-    if (f.scanStatus === 'Clean' && f.storageState === 'Verified') return;
-    if (f.scanStatus === 'Rejected' || f.scanStatus === 'Failed' || f.storageState === 'Failed') {
-      throw new Error('The photo was rejected by the file check.');
-    }
-    await sleep(SCAN_WAIT_MS);
-  }
-  throw new Error('The photo is still being checked. Try attaching it again in a moment.');
+  await waitUntilScanned(fileId);
 }
 
 export interface EvidenceOwnerRef { gatePassId?: string; inspectionId?: string; inspectionResultId?: string }
