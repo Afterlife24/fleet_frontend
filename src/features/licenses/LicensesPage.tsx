@@ -8,13 +8,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { LoadingState } from '@/components/common/EmptyState';
 import { ApiErrorNotice, ApiSessionGate, errorText } from '@/components/common/ApiStatus';
 import { TPCBadge } from '@/components/common/TPCBadge';
+import { SearchableSelect } from '@/components/common/SearchableSelect';
 import { useFleetMachines, useSubmission } from '@/hooks/useApiResources';
 import { downloadLicenseFile, useCreateLicense, useLicenses } from '@/hooks/api/useLicensesApi';
 import { downloadBlob } from '@/services/collectionPdf';
 import type { LicenseDto } from '@/services/api/licenses';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
 
-const selectClass = 'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm';
 const LICENSE_MIME = ['application/pdf', 'image/png', 'image/jpeg'];
 
 /** Third Party Licenses (TPC certificates) of the fleet: list, add and download. */
@@ -119,7 +119,7 @@ function CreateLicenseDialog({ open, onClose }: { open: boolean; onClose: () => 
       setError(err); // the entered values are kept
     }
   };
-  const fleet = (machines.data ?? []).slice().sort((a, b) => (a.fleetNo ?? a.assetNumber).localeCompare(b.fleetNo ?? b.assetNumber));
+  const fleetOptions = (machines.data ?? []).map((m) => ({ value: m.id, label: `${m.fleetNo || m.assetNumber} · ${m.make} ${m.model}` }));
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
@@ -131,10 +131,10 @@ function CreateLicenseDialog({ open, onClose }: { open: boolean; onClose: () => 
           {error != null && <ApiErrorNotice error={error} />}
           <div className="space-y-1">
             <label htmlFor="lic-fleet" className="text-xs font-medium text-muted-foreground">Fleet number <span className="text-rose-500">*</span></label>
-            <select id="lic-fleet" className={selectClass} value={machineId} onChange={(e) => setMachineId(e.target.value)}>
-              <option value="">{machines.isLoading ? 'Loading fleet...' : 'Select a fleet'}</option>
-              {fleet.map((m) => <option key={m.id} value={m.id}>{m.fleetNo || m.assetNumber} · {m.make} {m.model}</option>)}
-            </select>
+            <SearchableSelect
+              id="lic-fleet" value={machineId} onChange={setMachineId} loading={machines.isLoading}
+              placeholder="Type or select a fleet" options={fleetOptions}
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">

@@ -128,8 +128,9 @@ function ScanConfirmDialog({ open, onClose }: { open: boolean; onClose: () => vo
             <div className="flex items-center gap-2 font-medium text-emerald-800">
               <CheckCircle2 className="h-4 w-4" /> Delivery {done.number} delivered
             </div>
-            <div>{done.qtNumber ?? done.bookingReference} &middot; Fleet {done.fleetNo} is On Hire and the quotation is Won</div>
-            <div>{done.confirmedAt ? formatStamp(done.confirmedAt) : ''} · {done.confirmedByName ?? ''}</div>
+            <div>Customer: {done.customerName}</div>
+            <div>Quotation: {done.qtNumber ?? done.bookingReference} &middot; Fleet: {done.fleetNo} (now On Hire, quotation Won)</div>
+            <div>Scanned: {done.confirmedAt ? formatStamp(done.confirmedAt) : ''} · {done.confirmedByName ?? ''}</div>
           </div>
         ) : (
           <div className="space-y-3">

@@ -6,7 +6,7 @@ import type { DeliveryNoteDto } from '@/services/api/documents';
 const h = vi.hoisted(() => ({ create: vi.fn(), scan: vi.fn() }));
 const dn = (over: Partial<DeliveryNoteDto>): DeliveryNoteDto => ({
   id: 'dn-1', number: 'DN-20260001', bookingId: 'b-1', bookingReference: 'QT-20260012', noteDate: '2026-12-10', deliveryAddress: 'Site',
-  deliveredAt: null, receivedByName: null, driverName: 'KLM', notes: null, fleetNo: 'XYZ-007', customerCode: 'CUS-1', qtNumber: 'QT-20260012',
+  deliveredAt: null, receivedByName: null, driverName: 'KLM', notes: null, fleetNo: 'XYZ-007', customerName: 'DEF Trading LLC', customerCode: 'CUS-1', qtNumber: 'QT-20260012',
   qrPayload: 'AXLEOPS-DN:o:dn-1:QT-20260012:2026-12-10:XYZ-007', confirmedAt: null, confirmedByName: null,
   createdAt: '2026-12-01T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z', rowVersion: 1, ...over,
 });

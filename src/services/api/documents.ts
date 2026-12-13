@@ -27,6 +27,7 @@ export interface DeliveryNoteDto {
   notes: string | null;
   /** The booking's machine and customer, printed in the QR. */
   fleetNo: string;
+  customerName: string;
   customerCode: string;
   /** Quotation number of the booking's hire agreement (null for a booking without one). */
   qtNumber: string | null;

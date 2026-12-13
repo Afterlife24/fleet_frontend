@@ -54,7 +54,10 @@ describe('Third Party Licenses page', () => {
     const dialog = await screen.findByRole('dialog');
     const save = within(dialog).getByRole('button', { name: 'Save' }) as HTMLButtonElement;
     expect(save.disabled).toBe(true);
-    fireEvent.change(within(dialog).getByLabelText(/Fleet number/), { target: { value: 'm-7' } });
+    const fleetBox = within(dialog).getByLabelText(/Fleet number/);
+    fireEvent.focus(fleetBox);
+    fireEvent.change(fleetBox, { target: { value: 'xyz' } });
+    fireEvent.mouseDown(within(dialog).getByRole('option', { name: /XYZ-007/ }));
     fireEvent.change(within(dialog).getByLabelText(/TPC ID/), { target: { value: ' TPC-7 ' } });
     fireEvent.change(within(dialog).getByLabelText(/Expiry date/), { target: { value: '2027-06-30' } });
     const input = within(dialog).getByLabelText(/License file/) as HTMLInputElement;

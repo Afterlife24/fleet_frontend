@@ -241,15 +241,25 @@ export async function renderPdf(content: PdfContent): Promise<Blob> {
   }
 
   if (content.qr) {
-    ensure(QR_SIZE_MM + 12);
-    const qrImg = content.qr.startsWith('data:image/') ? content.qr : await qrDataUrl(content.qr);
-    doc.addImage(qrImg, 'PNG', margin, y, QR_SIZE_MM, QR_SIZE_MM);
+    // The caption never leaves the page: centred under the QR when it fits, otherwise left-aligned at the margin and wrapped.
+    let captionLines: string[] = [];
     if (content.qrCaption) {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(11);
-      doc.text(content.qrCaption, margin + QR_SIZE_MM / 2, y + QR_SIZE_MM + 5, { align: 'center' });
+      captionLines = doc.splitTextToSize(content.qrCaption, pageW - margin * 2) as string[];
     }
-    y += QR_SIZE_MM + 12;
+    const captionH = captionLines.length * 5;
+    ensure(QR_SIZE_MM + 7 + captionH);
+    const qrImg = content.qr.startsWith('data:image/') ? content.qr : await qrDataUrl(content.qr);
+    doc.addImage(qrImg, 'PNG', margin, y, QR_SIZE_MM, QR_SIZE_MM);
+    if (captionLines.length > 0) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(11);
+      const fits = captionLines.length === 1 && doc.getTextWidth(captionLines[0]) <= QR_SIZE_MM;
+      if (fits) doc.text(captionLines[0], margin + QR_SIZE_MM / 2, y + QR_SIZE_MM + 5, { align: 'center' });
+      else doc.text(captionLines, margin, y + QR_SIZE_MM + 5);
+    }
+    y += QR_SIZE_MM + 7 + Math.max(captionH, 5);
   }
 
   if (content.signatures.length > 0) {
