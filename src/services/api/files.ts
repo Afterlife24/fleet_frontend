@@ -19,3 +19,58 @@ export const filesApi = {
   /** Relative URL of the content endpoint. It needs the bearer credential, so fetch it through `apiRequest`, not an `<a href>`. */
   contentPath: (id: string) => `${API_BASE}/files/${encodeURIComponent(id)}/content`,
 };
+
+/** Why waiting for a file's virus check ended without a Clean file. */
+export type FileScanFailure = 'rejected' | 'failed' | 'timeout';
+
+export class FileScanError extends Error {
+  readonly reason: FileScanFailure;
+  constructor(reason: FileScanFailure, message: string) {
+    super(message);
+    this.name = 'FileScanError';
+    this.reason = reason;
+  }
+}
+
+/** The scanner answers a short time after the upload. Check often at first, then every few seconds. */
+const SCAN_POLL_DELAYS_MS = [1000, 1000, 2000, 2000, 3000, 3000];
+const SCAN_POLL_MAX_DELAY_MS = 5000;
+/** Longest wait for one file before the user is asked to try again (the uploaded file is kept). */
+export const SCAN_WAIT_TIMEOUT_MS = 180_000;
+
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export interface WaitForScanOptions {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+  /** Test hook. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+/**
+ * Waits until an uploaded file has passed the virus check. Resolves with the file when it is Clean. Throws a
+ * FileScanError when the file is rejected (malware found), could not be checked, or the check takes longer than the timeout.
+ */
+export async function waitUntilScanned(fileId: string, options: WaitForScanOptions = {}): Promise<FileDto> {
+  const timeoutMs = options.timeoutMs ?? SCAN_WAIT_TIMEOUT_MS;
+  const sleep = options.sleep ?? defaultSleep;
+  const started = Date.now();
+  for (let attempt = 0; ; attempt++) {
+    const file = await filesApi.get(fileId, { signal: options.signal });
+    if (file.storageState === 'Failed') {
+      throw new FileScanError('failed', 'The file could not be stored. Please upload it again.');
+    }
+    if (file.scanStatus === 'Clean' && file.storageState === 'Verified') return file;
+    if (file.scanStatus === 'Rejected') {
+      throw new FileScanError('rejected', 'The file was rejected because the virus check found a threat. Choose a different file.');
+    }
+    if (file.scanStatus === 'Failed') {
+      throw new FileScanError('failed', 'The file could not be virus-checked and was refused. Please upload it again.');
+    }
+    const delay = SCAN_POLL_DELAYS_MS[attempt] ?? SCAN_POLL_MAX_DELAY_MS;
+    if (Date.now() - started + delay > timeoutMs) {
+      throw new FileScanError('timeout', 'The virus check is taking longer than usual. Wait a minute and try again; your file is kept.');
+    }
+    await sleep(delay);
+  }
+}

@@ -14,7 +14,7 @@ import { queryKeys as legacyKeys } from '@/hooks/useQueries';
 import { branchesApi } from '@/services/api/company';
 import { customersApi } from '@/services/api/customers';
 import { customerLposApi } from '@/services/api/customerLpos';
-import { filesApi } from '@/services/api/files';
+import { filesApi, waitUntilScanned } from '@/services/api/files';
 import { hireAgreementsApi } from '@/services/api/hireAgreements';
 import { newSubmissionId } from '@/services/api/idempotency';
 import { machineDocumentsApi, type MachineDocumentCreate } from '@/services/api/machineDocuments';
@@ -226,6 +226,7 @@ export function useAddMachineDocument(machineId: string) {
       file: File; name: string; documentType: MachineDocumentCreate['documentType']; expiresOn?: string | null; submissionId: string;
     }): Promise<MachineDocumentDto> => {
       const uploaded = await filesApi.upload(file, file.name, file.type as FileMimeType);
+      await waitUntilScanned(uploaded.id);
       return machineDocumentsApi.create(machineId, { fileId: uploaded.id, name, documentType, expiresOn: expiresOn || null }, submissionId);
     },
     onSuccess: () => inv.machineDocuments(machineId),

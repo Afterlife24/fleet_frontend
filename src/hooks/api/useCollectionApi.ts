@@ -25,7 +25,7 @@ import {
   type MqdReportUpdateDto, type ReportPhase, type ServiceReportCreateDto, type ServiceReportDto,
   type ServiceReportUpdateDto,
 } from '@/services/api/documents';
-import { filesApi } from '@/services/api/files';
+import { filesApi, waitUntilScanned } from '@/services/api/files';
 import { apiBlobRequest } from '@/services/api/http';
 import { hireAgreementsApi } from '@/services/api/hireAgreements';
 import { invoicesApi } from '@/services/api/invoices';
@@ -253,6 +253,7 @@ export function fetchMqdReport(id: string): Promise<MqdReportDto> {
 /** Uploads a photo and attaches it to the MQD report as evidence. Only PNG and JPEG are accepted by the server. */
 export async function attachMqdPhoto(args: { mqdReportId: string; file: File; photoRole: string; displayOrder: number; submissionId: string }) {
   const uploaded = await filesApi.upload(args.file, args.file.name, args.file.type as FileMimeType);
+  await waitUntilScanned(uploaded.id);
   return evidenceApi.create({
     fileId: uploaded.id, mqdReportId: args.mqdReportId, photoRole: args.photoRole, displayOrder: args.displayOrder,
   }, args.submissionId);
@@ -315,6 +316,7 @@ export async function storeGeneratedPdf(args: {
   documentType: DocumentTypeCode; ownerId: string; rendered: RenderedDocument; submissionId: string;
 }): Promise<DocumentDto> {
   const file = await filesApi.upload(args.rendered.blob, `${args.rendered.number}.pdf`, 'application/pdf');
+  await waitUntilScanned(file.id);
   return documentsApi.generate({
     documentType: args.documentType,
     ownerId: args.ownerId,
@@ -336,6 +338,7 @@ export async function attachSignedCopy(args: {
   const version = generated.versions.find((v) => v.id === generated.currentVersionId);
   if (!version) throw new Error('The document has no version to attach the signed copy to.');
   const uploaded = await filesApi.upload(args.file, args.file.name, args.file.type as FileMimeType);
+  await waitUntilScanned(uploaded.id);
   const replaces = version.files.some((f) => f.fileRole === 'Signed Copy' && f.active);
   return documentsApi.attachFile(generated.id, version.id, {
     fileId: uploaded.id,

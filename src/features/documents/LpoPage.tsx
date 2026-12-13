@@ -11,14 +11,11 @@ import { ApiErrorNotice, ApiSessionGate, describeApiError } from '@/components/c
 import {
   fetchLpo, uploadLpoFile, useCreateLpo, useCrmData, useLpos, useSubmission, useUpdateLpo,
 } from '@/hooks/useApiResources';
-import { filesApi } from '@/services/api/files';
+import { FileScanError, waitUntilScanned } from '@/services/api/files';
 import type { CustomerLpoDto } from '@/types/api';
 import { formatCurrency } from '@/utils/format';
 import { toastSuccess } from '@/lib/toast-helper';
 
-const SCAN_POLLS = 5;
-const SCAN_WAIT_MS = 1000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Customer LPO page. Lists, creates and edits LPOs through `/api/v1/customer-lpos`; waits for the API session. */
 export function LpoPage() {
@@ -120,16 +117,14 @@ function LpoFormDialog({ open, editing, onClose }: { open: boolean; editing: Cus
       id = (await uploadLpoFile(file)).id;
       setUploadedFileId(id);
     }
-    for (let i = 0; i < SCAN_POLLS; i++) {
-      const dto = await filesApi.get(id);
-      if (dto.scanStatus === 'Clean') return id;
-      if (dto.scanStatus === 'Rejected' || dto.scanStatus === 'Failed') {
-        setUploadedFileId(null);
-        throw new Error(`The file was ${dto.scanStatus.toLowerCase()} by the scan. Choose a different file.`);
-      }
-      await sleep(SCAN_WAIT_MS);
+    try {
+      await waitUntilScanned(id);
+      return id;
+    } catch (err) {
+      // A refused file must be replaced; a file that is merely still being checked is kept for the next try.
+      if (err instanceof FileScanError && err.reason !== 'timeout') setUploadedFileId(null);
+      throw err;
     }
-    throw new Error('The file is still being scanned. Save again in a moment; the file is kept.');
   };
 
   const save = async () => {

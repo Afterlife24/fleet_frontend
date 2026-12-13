@@ -16,7 +16,7 @@ import {
   type DocumentDto, type DocumentFileDto,
 } from '@/services/api/documents';
 import { fetchFileBlob } from '@/services/api/fileDownload';
-import { filesApi } from '@/services/api/files';
+import { filesApi, waitUntilScanned } from '@/services/api/files';
 import { hireAgreementsApi } from '@/services/api/hireAgreements';
 import { queryKeys as apiKeys, useQueryScope } from '@/services/api/queryKeys';
 import { browserOrgId, listAll } from '@/services/api/readAdapters';
@@ -216,21 +216,9 @@ export function useDeliveryNoteDocument(deliveryNoteId: string | null) {
   });
 }
 
-const SCAN_POLLS = 8;
-const SCAN_WAIT_MS = 1000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 /** Waits until the uploaded file is Clean (only a verified, clean file can be attached to a document). */
 export async function waitForCleanFile(fileId: string): Promise<void> {
-  for (let i = 0; i < SCAN_POLLS; i++) {
-    const dto = await filesApi.get(fileId);
-    if (dto.scanStatus === 'Clean') return;
-    if (dto.scanStatus === 'Rejected' || dto.scanStatus === 'Failed') {
-      throw new Error(`The file was ${dto.scanStatus.toLowerCase()} by the scan. Choose a different file.`);
-    }
-    await sleep(SCAN_WAIT_MS);
-  }
-  throw new Error('The file has not been scanned yet (status Pending). If this keeps happening, the file scanner is not set up on the server.');
+  await waitUntilScanned(fileId);
 }
 
 /** The active file of one role in the current version of a document. */
