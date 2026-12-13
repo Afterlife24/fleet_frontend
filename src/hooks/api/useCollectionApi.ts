@@ -4,7 +4,7 @@
 // together with the data snapshot. Reads wait for the API session; writes send `If-Match` and one
 // Idempotency-Key per submission. There is no mock fallback.
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApiReady, useSubmission } from '@/hooks/useApiResources';
 import { useInvalidateTransport } from '@/hooks/api/useTransportApi';
 import { useAuthStore, JA_ORG_ID } from '@/store/authStore';
@@ -141,7 +141,24 @@ export function useBookingInvoices(booking: BookingDto | undefined) {
   });
 }
 
-function useInvalidateCollection() {
+/** The invoices of every given booking, each tagged with its booking, so an invoice can be picked before the booking. */
+export function useBookingsInvoices(bookings: BookingDto[]) {
+  const scope = useQueryScope();
+  const ready = useApiReady();
+  const withAgreement = bookings.filter((b) => !!b.hireAgreementId);
+  const results = useQueries({
+    queries: withAgreement.map((b) => ({
+      queryKey: docKeys.invoices(scope, b.hireAgreementId as string),
+      queryFn: async () => {
+        const agreement = await hireAgreementsApi.get(b.hireAgreementId as string);
+        return listAll((page, pageSize) => invoicesApi.list({ page, pageSize, quotationId: agreement.quotationId }));
+      },
+      enabled: ready,
+    })),
+  });
+  const items = withAgreement.flatMap((b, i) => (results[i]?.data ?? []).map((invoice) => ({ invoice, bookingId: b.id })));
+  return { items, isLoading: results.some((r) => r.isLoading) };
+}function useInvalidateCollection() {
   const qc = useQueryClient();
   const scope = useQueryScope();
   const transport = useInvalidateTransport();
@@ -158,10 +175,15 @@ function useInvalidateCollection() {
 /** Initiates collection from the exact booking. Repeating it returns the existing open note and its documents. */
 export function useInitiateCollection() {
   const inv = useInvalidateCollection();
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ bookingId, input, submissionId }: { bookingId: string; input: CollectionInitiateInput; submissionId: string }) =>
       collectionApi.initiate(bookingId, input, submissionId),
-    onSuccess: inv.withJobs,
+    onSuccess: () => {
+      inv.withJobs();
+      // The booking is marked off hire by the same request: refresh the planner and booking views.
+      void qc.invalidateQueries({ queryKey: ['bookings'] });
+    },
   });
 }
 
@@ -216,6 +238,14 @@ export function useUpdateMqdReport() {
   });
 }
 
+/** Completes (locks) an MQD report. */
+export function useCompleteMqdReport() {
+  const inv = useInvalidateCollection();
+  return useMutation({
+    mutationFn: ({ id, rowVersion }: { id: string; rowVersion: number }) => mqdReportsApi.complete(id, rowVersion),
+    onSuccess: inv.docs,
+  });
+}
 export function fetchMqdReport(id: string): Promise<MqdReportDto> {
   return mqdReportsApi.get(id);
 }

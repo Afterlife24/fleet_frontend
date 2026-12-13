@@ -3,7 +3,11 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 
-vi.mock('@/features/fleet/MachineQrPanel', () => ({ MachineQrPanel: () => null }));
+// Driver and vehicle dropdowns read the Transport lists.
+vi.mock('@/hooks/api/useTransportApi', () => ({
+  useApiDrivers: () => ({ isLoading: false, data: ['Ali', 'Omar', 'KLM'].map((name, i) => ({ id: `d-${i}`, name, phone: '+971 50 000 000' + i })) }),
+  useApiTransportVehicles: () => ({ isLoading: false, data: [{ id: 'v-1', registrationNo: 'ABC-1234', vehicleType: 'Low Bed' }] }),
+}));vi.mock('@/features/fleet/MachineQrPanel', () => ({ MachineQrPanel: () => null }));
 vi.mock('@/services/collectionPdf', () => ({ collectionNotePdf: vi.fn(), downloadBlob: vi.fn() }));
 vi.mock('@/lib/toast-helper', () => ({ toastError: vi.fn(), toastSuccess: vi.fn() }));
 

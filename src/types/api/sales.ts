@@ -62,6 +62,10 @@ export interface QuotationCreateDto {
   referredBy?: string | null;
   tags?: string[];
   customAttributes?: Record<string, unknown>;
+  /** Fleet and hire dates (CRM New quotation); all three together. They fill the quotation's hire agreement. */
+  machineId?: string;
+  hireStartDate?: string;
+  hireEndDate?: string;
 }
 
 /** Where the enquiry came from (same list as the server). */
@@ -101,6 +105,8 @@ export interface HireAgreementDto {
   equipmentName: string | null;
   equipmentModel: string | null;
   serialNumber: string | null;
+  /** The fleet (machine) the agreement is for, when chosen from the fleet list. */
+  machineId?: string | null;
   quantity: number;
   capacity: string;
   workingHeight: string;
@@ -134,6 +140,7 @@ export interface HireAgreementCreateDto {
   equipmentName: string;
   equipmentModel: string;
   serialNumber: string;
+  machineId?: string | null;
   quantity?: number;
   capacity?: string;
   workingHeight?: string;

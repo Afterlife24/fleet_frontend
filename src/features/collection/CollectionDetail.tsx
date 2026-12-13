@@ -17,6 +17,7 @@ import { ALLOWED_SIGNED_MIME, validateSignedFile, type MachineLite } from '@/ser
 import { formatGateWhen } from '@/services/gateCore';
 import { collectionNotePdf, downloadBlob } from '@/services/collectionPdf';
 import type { CollectionNote } from '@/types/collection';
+import { DriverSelect, VehicleSelect } from '@/components/common/ValueSelect';
 
 interface CollectionDetailProps {
   noteId: string;
@@ -277,11 +278,11 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
         </div>
         <div className="space-y-1">
           <Label htmlFor="cn-driver">Driver</Label>
-          <Input id="cn-driver" value={form.driver} disabled={!editable} onChange={(e) => set('driver', e.target.value)} />
+          <DriverSelect id="cn-driver" value={form.driver} disabled={!editable} onChange={(v) => set('driver', v)} />
         </div>
         <div className="space-y-1">
           <Label htmlFor="cn-vehicle">Vehicle</Label>
-          <Input id="cn-vehicle" value={form.vehicle} disabled={!editable} onChange={(e) => set('vehicle', e.target.value)} />
+          <VehicleSelect id="cn-vehicle" value={form.vehicle} disabled={!editable} onChange={(v) => set('vehicle', v)} />
         </div>
         <div className="space-y-1 sm:col-span-2">
           <Label htmlFor="cn-remarks">Remarks</Label>

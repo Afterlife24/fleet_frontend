@@ -175,6 +175,23 @@ function FleetScreen() {
     sortAccessor: (m: Machine) => String((m as any)[f.key] ?? (m as any).fields?.[f.key] ?? ''),
     render: (m: Machine) => renderCell(m, f.key, f.type),
   }));
+  // TPC expiry: the expiry date of the fleet's latest Third Party License (set by the server when a license is saved).
+  if (!columns.some((c) => c.key === 'tpcExpiryDate')) {
+    columns.push({
+      key: 'tpcExpiryDate',
+      header: 'TPC expiry',
+      sortable: true,
+      sortAccessor: (m: Machine) => m.tpcExpiryDate ?? '',
+      render: (m: Machine) => m.tpcExpiryDate
+        ? (
+          <div className="flex items-center gap-2">
+            <span className="text-muted-foreground">{formatDate(m.tpcExpiryDate)}</span>
+            <TPCBadge tpcExpiryDate={m.tpcExpiryDate} size="sm" />
+          </div>
+        )
+        : <span className="text-muted-foreground">—</span>,
+    });
+  }
 
   return (
     <div className="space-y-5">

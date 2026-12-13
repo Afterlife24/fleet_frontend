@@ -216,6 +216,7 @@ function CrmScreen() {
               body: {
                 customerId: d.customerId, opportunity: d.opportunity, email: d.email ?? null, amount: d.amount,
                 validUntil: d.validUntil ?? null, notes: d.notes ?? null, ...crmDetailsPatch(d.details),
+                machineId: d.machineId, hireStartDate: d.hireStartDate, hireEndDate: d.hireEndDate,
                 salesUserId: useSessionStore.getState().session?.user.id ?? null,
               },
             });

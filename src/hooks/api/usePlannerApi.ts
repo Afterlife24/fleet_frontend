@@ -12,7 +12,7 @@ import {
 import { bookingsApi, type BookingCreateDto, type BookingDto, type BookingUpdateDto } from '@/services/api/bookings';
 import { customersApi } from '@/services/api/customers';
 import {
-  deliveryNotesApi, documentsApi, type DeliveryNoteCreateDto, type DeliveryNoteDto, type DeliveryNoteUpdateDto,
+  deliveryNotesApi, documentsApi, type DeliverableQuotationDto, type DeliveryNoteCreateDto, type DeliveryNoteDto, type DeliveryNoteUpdateDto,
   type DocumentDto, type DocumentFileDto,
 } from '@/services/api/documents';
 import { fetchFileBlob } from '@/services/api/fileDownload';
@@ -134,6 +134,7 @@ export function fetchBooking(id: string): Promise<Booking> {
 const dnKeys = {
   all: (scope: ReturnType<typeof useQueryScope>) => ['delivery-notes', scope.orgId, scope.branch] as const,
   list: (scope: ReturnType<typeof useQueryScope>) => ['delivery-notes', scope.orgId, scope.branch, 'list', {}] as const,
+  deliverable: (scope: ReturnType<typeof useQueryScope>) => ['delivery-notes', scope.orgId, scope.branch, 'deliverable'] as const,
   documents: (scope: ReturnType<typeof useQueryScope>, id: string) =>
     ['delivery-notes', scope.orgId, scope.branch, 'documents', id] as const,
 };
@@ -151,7 +152,25 @@ export function useDeliveryNotes() {
 function useInvalidateDn() {
   const qc = useQueryClient();
   const scope = useQueryScope();
-  return () => { void qc.invalidateQueries({ queryKey: dnKeys.all(scope) }); };
+  return () => {
+    void qc.invalidateQueries({ queryKey: dnKeys.all(scope) });
+    // Creating a note can create the planner booking; the scan starts the hire (booking and machine On Hire, quotation Won).
+    void qc.invalidateQueries({ queryKey: bookingsAllKey(scope) });
+    void qc.invalidateQueries({ queryKey: apiKeys.machines.all(scope) });
+    void qc.invalidateQueries({ queryKey: legacyKeys.machines });
+    void qc.invalidateQueries({ queryKey: apiKeys.quotations.all(scope) });
+    void qc.invalidateQueries({ queryKey: apiKeys.hireAgreements.all(scope) });
+  };
+}
+/** Quotations a delivery note can be raised for. */
+export function useDeliverableQuotations(enabled = true) {
+  const scope = useQueryScope();
+  const ready = useApiReady();
+  return useQuery<DeliverableQuotationDto[]>({
+    queryKey: dnKeys.deliverable(scope),
+    queryFn: async () => (await deliveryNotesApi.deliverableQuotations()).items,
+    enabled: ready && enabled,
+  });
 }
 
 export function useCreateDeliveryNote() {
@@ -211,7 +230,7 @@ export async function waitForCleanFile(fileId: string): Promise<void> {
     }
     await sleep(SCAN_WAIT_MS);
   }
-  throw new Error('The file is still being scanned. Try again in a moment.');
+  throw new Error('The file has not been scanned yet (status Pending). If this keeps happening, the file scanner is not set up on the server.');
 }
 
 /** The active file of one role in the current version of a document. */
@@ -231,7 +250,7 @@ export function useGenerateDeliveryNotePdf() {
     mutationFn: async ({ dn, booking, submissionId }: { dn: DeliveryNoteDto; booking: Booking | undefined; submissionId: string }) => {
       const snapshot = deliveryNoteSnapshot(dn, booking);
       const blob = await deliveryNotePdf(snapshot);
-      const uploaded = await filesApi.upload(blob, `${dn.number}.pdf`, 'application/pdf');
+      const uploaded = await filesApi.upload(blob, `${dn.number}.pdf`, 'application/pdf', { source: 'app-generated' });
       await waitForCleanFile(uploaded.id);
       return documentsApi.generate({
         documentType: 'DN', ownerId: dn.id, templateVersion: DN_TEMPLATE_VERSION,

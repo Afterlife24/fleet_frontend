@@ -139,7 +139,7 @@ export const APPS: AppDef[] = [
   {
     id: 'quotation', name: 'Quotation / Hire Agreement', summary: 'Quotations and hire agreements',
     icon: FileSignature, category: 'Documents', color: '#6366f1',
-    paths: ['/docs/quotation'], labels: ['Quotations'],
+    paths: ['/docs/quotation'], labels: ['Quotation / Hire Agreement'],
   },
   {
     id: 'lpo', name: 'LPO', summary: 'Local Purchase Orders',
@@ -156,10 +156,11 @@ export const APPS: AppDef[] = [
     icon: Undo2, category: 'Documents', color: '#f59e0b',
     paths: ['/docs/collection-note'], labels: ['Collection Notes'],
   },
+  // Was "Third-Party Services". The service reports page (/docs/third-party-services) is still reached from Collection Notes.
   {
-    id: 'third_party_services', name: 'Third-Party Services', summary: 'Outside services used for collections',
+    id: 'third_party_services', name: 'Third Party Licenses', summary: 'TPC certificates of the fleet',
     icon: TruckIcon, category: 'Documents', color: '#ec4899',
-    paths: ['/docs/third-party-services'], labels: ['Third-Party Services'],
+    paths: ['/docs/third-party-licenses'], labels: ['Third Party Licenses'],
   },
   {
     id: 'invoice', name: 'Invoice', summary: 'Customer invoices',

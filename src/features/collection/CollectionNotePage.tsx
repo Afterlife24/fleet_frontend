@@ -13,6 +13,15 @@ import { useCollectionNotes } from '@/hooks/api/useCollectionApi';
 import type { InitiateResult } from '@/services/collectionDocs';
 import type { CollectionNote } from '@/types/collection';
 
+/** The date the user gave when initiating (local calendar day); older notes without one show the note date. */
+function collectionDate(n: CollectionNote): string {
+  if (!n.scheduledCollectionAt) return n.date;
+  const d = new Date(n.scheduledCollectionAt);
+  if (Number.isNaN(d.getTime())) return n.date;
+  const p = (v: number) => String(v).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 export function CollectionNotePage() {
   return (
     <ApiSessionGate>
@@ -67,13 +76,11 @@ function CollectionNotes() {
   };
 
   const columns: Column<CollectionNote>[] = [
-    { key: 'number', header: 'Number', sortable: true, sortAccessor: (n) => n.number, render: (n) => <span className="font-medium">{n.number}</span> },
-    { key: 'fleetNo', header: 'Fleet No', sortable: true, sortAccessor: (n) => n.fleetNo, render: (n) => n.fleetNo || '—' },
-    { key: 'customerName', header: 'Customer', sortable: true, sortAccessor: (n) => n.customerName, render: (n) => n.customerName || '—' },
-    { key: 'bookingRef', header: 'Booking', sortable: true, sortAccessor: (n) => n.bookingRef, render: (n) => n.bookingRef || '—' },
-    { key: 'invoiceNo', header: 'Invoice', sortable: true, sortAccessor: (n) => n.invoiceNo, render: (n) => n.invoiceNo || '—' },
-    { key: 'date', header: 'Date', sortable: true, sortAccessor: (n) => n.date, render: (n) => n.date },
-    { key: 'status', header: 'Status', sortable: true, sortAccessor: (n) => n.status, render: (n) => n.status },
+    { key: 'invoiceNo', header: 'Quotation', sortable: true, sortAccessor: (n) => n.invoiceNo, render: (n) => n.invoiceNo || '—' },
+    { key: 'bookingRef', header: 'Booking', sortable: true, sortAccessor: (n) => n.bookingRef, render: (n) => <span className="font-medium">{n.bookingRef || '—'}</span> },
+    { key: 'date', header: 'Collection Date', sortable: true, sortAccessor: (n) => collectionDate(n), render: (n) => collectionDate(n) },
+    { key: 'remarks', header: 'Remarks', sortable: true, sortAccessor: (n) => n.remarks, render: (n) => n.remarks || '—' },
+    { key: 'status', header: 'Status', sortable: true, sortAccessor: (n) => n.status, render: (n) => <span className="text-xs text-muted-foreground">{n.status}</span> },
   ];
 
   if (notesQuery.isLoading) return <LoadingState />;
@@ -102,8 +109,8 @@ function CollectionNotes() {
         columns={columns}
         data={notes}
         searchable
-        searchKeys={['number', 'fleetNo', 'customerName', 'bookingRef', 'invoiceNo']}
-        initialSort={{ key: 'number', direction: 'desc' }}
+        searchKeys={['number', 'fleetNo', 'customerName', 'bookingRef', 'invoiceNo', 'remarks']}
+        initialSort={{ key: 'date', direction: 'desc' }}
         rowKey={(n) => n.id}
         onRowClick={(n) => setSelectedId(n.id)}
         emptyMessage="No collection notes yet."

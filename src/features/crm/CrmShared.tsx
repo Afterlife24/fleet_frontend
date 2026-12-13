@@ -13,6 +13,7 @@ import { ApiErrorNotice } from '@/components/common/ApiStatus';
 import { useInvoicesForQuotation } from '@/services/quotationInvoicing';
 import { panelState, statusOptions, validateReason } from './statusPanelCore';
 import { QUOTATION_SOURCES } from '@/types/api';
+import { useFleetMachines } from '@/hooks/useApiResources';
 import { crmDetailsOf, crmDetailsPatch, crmDetailsValid, EMPTY_CRM_DETAILS, type CrmDetailsValue } from './crmDetails';
 
 // ── CRM details (Odoo-style opportunity fields) ─────────────────────────────
@@ -349,8 +350,14 @@ export interface NewQuotationDraft {
   amount: number;
   validUntil?: string;
   notes?: string;
+  /** Fleet (API machine id) and hire dates; they fill the quotation's hire agreement. */
+  machineId: string;
+  hireStartDate: string;
+  hireEndDate: string;
   details: CrmDetailsValue;
 }
+/** Machines that cannot be hired out at all; the same list the planner booking form hides. */
+const UNHIRABLE = new Set(['Offline', 'Under Repair', 'Breakdown']);
 
 export function NewQuotationDialog({
   open, customers, salesperson, onClose, onCreate,
@@ -369,10 +376,17 @@ export function NewQuotationDialog({
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
 
-  const valid = opportunity.trim() && customerId && Number(amount) > 0 && crmDetailsValid(details);
+  const [machineId, setMachineId] = useState('');
+  const [hireStartDate, setHireStartDate] = useState('');
+  const [hireEndDate, setHireEndDate] = useState('');
+  const machines = useFleetMachines();
+  const fleetOptions = (machines.data ?? []).filter((m) => m.id === machineId || !UNHIRABLE.has(String(m.status)));
+  const datesOk = !!hireStartDate && !!hireEndDate && hireEndDate >= hireStartDate;
+  const valid = opportunity.trim() && customerId && Number(amount) > 0 && machineId && datesOk && crmDetailsValid(details);
 
   const reset = () => {
-    setOpportunity(''); setCustomerId(''); setEmail(''); setAmount(''); setValidUntil(''); setNotes(''); setDetails(EMPTY_CRM_DETAILS); setError(null);
+    setOpportunity(''); setCustomerId(''); setEmail(''); setAmount(''); setValidUntil(''); setNotes(''); setMachineId(''); setHireStartDate(''); setHireEndDate('');
+    setDetails(EMPTY_CRM_DETAILS); setError(null);
   };
   const close = () => { reset(); onClose(); };
 
@@ -393,6 +407,7 @@ export function NewQuotationDialog({
         amount: Number(amount),
         validUntil: validUntil || undefined,
         notes: notes || undefined,
+        machineId, hireStartDate, hireEndDate,
         details,
       });
       if (res.ok) reset();
@@ -436,6 +451,23 @@ export function NewQuotationDialog({
           <Input type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
         <Field label="Valid until"><Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} /></Field>
+        <Field label="Fleet">
+          <select
+            aria-label="Fleet"
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            value={machineId} onChange={(e) => setMachineId(e.target.value)}
+          >
+            <option value="">{machines.isLoading ? 'Loading fleet...' : 'Select a fleet'}</option>
+            {fleetOptions.map((m) => <option key={m.id} value={m.id}>{m.fleetNo || m.assetNumber} · {m.make} {m.model}</option>)}
+          </select>
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Start date"><Input type="date" aria-label="Start date" value={hireStartDate} onChange={(e) => setHireStartDate(e.target.value)} /></Field>
+          <Field label="End date">
+            <Input type="date" aria-label="End date" min={hireStartDate || undefined} value={hireEndDate} onChange={(e) => setHireEndDate(e.target.value)} />
+          </Field>
+        </div>
+        {hireStartDate && hireEndDate && !datesOk && <p role="alert" className="text-xs text-destructive">End date must be on or after the start date.</p>}
         <Field label="Notes"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
         <SectionTitle>CRM details</SectionTitle>
         <CrmDetailsFields value={details} onChange={setDetails} />

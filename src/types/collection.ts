@@ -74,6 +74,10 @@ export interface MqdRecord extends DocBase {
   hirer: string;
   fields: Record<string, string>;
   photoKeys: string[];
+  /** Completed MQDs are locked (read-only). */
+  completed?: boolean;
+  completedAt?: string;
+  completedByName?: string;
   phase?: ReportPhase;
 }
 

@@ -27,7 +27,10 @@ export interface DeliveryNoteDto {
   notes: string | null;
   /** The booking's machine and customer, printed in the QR. */
   fleetNo: string;
+  customerName: string;
   customerCode: string;
+  /** Quotation number of the booking's hire agreement (null for a booking without one). */
+  qtNumber: string | null;
   /** Text encoded in the Delivery Note QR (built by the server). */
   qrPayload: string;
   /** Set when a Site Supervisor scanned the QR to confirm the delivery. */
@@ -38,27 +41,41 @@ export interface DeliveryNoteDto {
   rowVersion: number;
 }
 export interface DeliveryNoteCreateDto {
-  bookingId: string;
+  /** The quotation (Awaiting or Won) the note is raised for; the server finds or creates its planner booking. */
+  quotationId: string;
+  /** Must be the hire start date of the quotation's hire agreement (the default). */
   noteDate?: string;
   /** Defaults to the booking's delivery address. */
   deliveryAddress?: string;
-  deliveredAt?: string | null;
   receivedByName?: string | null;
   driverName?: string | null;
   notes?: string | null;
 }
 export interface DeliveryNoteUpdateDto {
-  deliveredAt?: string | null;
   receivedByName?: string | null;
   driverName?: string | null;
   notes?: string | null;
 }
 export interface DeliveryNoteFilters { bookingId?: string }
+/** A quotation a delivery note can be raised for (`GET /delivery-notes/quotations`). */
+export interface DeliverableQuotationDto {
+  quotationId: string;
+  quotationNo: string;
+  phase: 'AWAITING' | 'WON';
+  customerName: string;
+  fleetNo: string;
+  hireStartDate: string;
+  hireEndDate: string;
+  deliveryAddress: string | null;
+}
 
 /** `/api/v1/delivery-notes`: one per booking (a second create is 409 DUPLICATE). */
 export const deliveryNotesApi = {
   ...collectionApi<DeliveryNoteDto, DeliveryNoteCreateDto, DeliveryNoteUpdateDto, DeliveryNoteFilters>('/delivery-notes'),
-  /** Site Supervisor scan of the Delivery Note QR: records the confirmation time and the supervisor (once). */
+  /** Quotations that are Awaiting or Won, have fleet and hire dates, and no delivery note yet. */
+  deliverableQuotations: (opts: Opts = {}) =>
+    apiRequest<{ items: DeliverableQuotationDto[] }>('/delivery-notes/quotations', opts),
+  /** Site Supervisor scan of the Delivery Note QR: marks the note Delivered, puts the fleet On Hire and the quotation Won. */
   confirmScan: (payload: string, opts: Opts = {}) =>
     apiRequest<DeliveryNoteDto>('/delivery-notes/confirm-scan', { method: 'POST', body: { payload }, ...opts }),
 };
@@ -76,6 +93,10 @@ export interface MqdReportDto {
   formSchemaVersion: string;
   fields: Record<string, unknown>;
   notes: string | null;
+  /** Draft: saved and still editable. Completed: locked (no edits, no new photos). Missing on older responses = Draft. */
+  status?: 'Draft' | 'Completed';
+  completedAt?: string | null;
+  completedByName?: string | null;
   createdAt: string;
   updatedAt: string;
   rowVersion: number;
@@ -101,7 +122,12 @@ export interface MqdReportUpdateDto {
 export interface ReportFilters { bookingId?: string; phase?: ReportPhase; collectionNoteId?: string }
 
 /** `/api/v1/mqd-reports`: HIRE gets an HMQD number, COLLECTION an MQD number. */
-export const mqdReportsApi = collectionApi<MqdReportDto, MqdReportCreateDto, MqdReportUpdateDto, ReportFilters>('/mqd-reports');
+export const mqdReportsApi = {
+  ...collectionApi<MqdReportDto, MqdReportCreateDto, MqdReportUpdateDto, ReportFilters>('/mqd-reports'),
+  /** Locks the MQD: afterwards the server refuses edits and new photos. Needs the current row version. */
+  complete: (id: string, rowVersion: number, opts: Opts = {}) =>
+    apiRequest<MqdReportDto>(`/mqd-reports/${encodeURIComponent(id)}/complete`, { method: 'POST', body: {}, rowVersion, ...opts }),
+};
 
 // ---- Third-party service reports
 export interface ServiceLineDto {
