@@ -44,7 +44,6 @@ export function InitiateDialog({ open, onOpenChange, preselectMachineId, presele
   const { items: invoiceItems } = useBookingsInvoices(bookings);
   // Invoice comes first: it lists every On Hire booking's invoices, or only the chosen booking's once one is picked.
   const invoices = booking ? invoiceItems.filter((i) => i.bookingId === booking.id) : invoiceItems;
-  const bookingRefOf = (id: string) => bookings.find((b) => b.id === id)?.reference ?? '';
   const pickInvoice = (id: string) => {
     setInvoiceId(id);
     const hit = invoiceItems.find((i) => i.invoice.id === id);
@@ -114,7 +113,7 @@ export function InitiateDialog({ open, onOpenChange, preselectMachineId, presele
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>Initiate Off-Hire / Collection</DialogTitle>
           <DialogDescription>Creates the collection note and linked documents for a booking that is On Hire.</DialogDescription>
@@ -126,24 +125,24 @@ export function InitiateDialog({ open, onOpenChange, preselectMachineId, presele
         ) : bookings.length === 0 ? (
           <p className="text-sm text-muted-foreground">No bookings are currently On Hire, so there is nothing to collect.</p>
         ) : (
-          <div className="space-y-4">
+          <div className="min-w-0 space-y-4">
             <div className="space-y-1">
               <Label htmlFor="initiate-invoice">Quotation*</Label>
               <Select value={invoiceId} onValueChange={pickInvoice} disabled={!!result?.ok}>
-                <SelectTrigger id="initiate-invoice">
+                <SelectTrigger id="initiate-invoice" className="min-w-0 gap-2 text-left [&>span]:min-w-0 [&>span]:truncate">
                   <SelectValue placeholder="Select a quotation" />
                 </SelectTrigger>
                 <SelectContent>
                   {invoices.map((i) => (
-                    <SelectItem key={i.invoice.id} value={i.invoice.id}>{i.invoice.invoiceNo} · {bookingRefOf(i.bookingId)}</SelectItem>
+                    <SelectItem key={i.invoice.id} value={i.invoice.id}>{i.invoice.invoiceNo}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="initiate-booking">Booking</Label>
+              <Label htmlFor="initiate-booking">Booking*</Label>
               <Select value={bookingId} onValueChange={pickBooking} disabled={!!result?.ok}>
-                <SelectTrigger id="initiate-booking">
+                <SelectTrigger id="initiate-booking" className="min-w-0 gap-2 text-left [&>span]:min-w-0 [&>span]:truncate">
                   <SelectValue placeholder="Select an On Hire booking" />
                 </SelectTrigger>
                 <SelectContent>
@@ -154,11 +153,11 @@ export function InitiateDialog({ open, onOpenChange, preselectMachineId, presele
               </Select>
             </div>
             <div className="space-y-1">
-              <Label htmlFor="initiate-date">Collection date</Label>
+              <Label htmlFor="initiate-date">Collection date*</Label>
               <Input id="initiate-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={!!result?.ok} />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="initiate-remarks">Remarks (optional)</Label>
+              <Label htmlFor="initiate-remarks">Remarks</Label>
               <Input id="initiate-remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} disabled={!!result?.ok} />
             </div>
           </div>
