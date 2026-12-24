@@ -10,7 +10,10 @@ export interface CustomerDto {
   name: string;
   taxRegistrationNo: string | null;
   attn: string | null;
+  /** Point-of-contact (POC) email. */
   email: string | null;
+  /** The company's own email (required for new customers). */
+  companyEmail: string | null;
   phone: string;
   address: string;
   billingAddress: string | null;
@@ -35,6 +38,7 @@ export interface CustomerCreateDto {
   taxRegistrationNo?: string | null;
   attn?: string | null;
   email?: string | null;
+  companyEmail?: string | null;
   phone: string;
   address: string;
   billingAddress?: string | null;

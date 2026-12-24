@@ -7,8 +7,9 @@ import { MemoryRouter } from 'react-router-dom';
 vi.mock('@/hooks/api/useTransportApi', () => ({
   useApiDrivers: () => ({ isLoading: false, data: ['Ali', 'Omar', 'KLM'].map((name, i) => ({ id: `d-${i}`, name, phone: '+971 50 000 000' + i })) }),
   useApiTransportVehicles: () => ({ isLoading: false, data: [{ id: 'v-1', registrationNo: 'ABC-1234', vehicleType: 'Low Bed' }] }),
-}));vi.mock('@/features/fleet/MachineQrPanel', () => ({ MachineQrPanel: () => null }));
-vi.mock('@/services/collectionPdf', () => ({ collectionNotePdf: vi.fn(), downloadBlob: vi.fn() }));
+}));
+const pdf = vi.hoisted(() => ({ collectionNotePdf: vi.fn(), downloadBlob: vi.fn() }));
+vi.mock('@/services/collectionPdf', () => pdf);
 vi.mock('@/lib/toast-helper', () => ({ toastError: vi.fn(), toastSuccess: vi.fn() }));
 
 let notes: unknown[] = [];
@@ -132,5 +133,23 @@ describe('CollectionDetail actions', () => {
     fireEvent.change(screen.getByLabelText('Remarks'), { target: { value: 'updated' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(update.mock.calls[0][0]).toEqual({ id: 'cn-1', rowVersion: 4, patch: { remarks: 'updated' } });
+  });
+});
+
+describe('CollectionDetail view page', () => {
+  afterEach(() => cleanup());
+  it('shows neither the machine QR nor the linked documents', () => {
+    renderNote(note('Scheduled', { mqdId: 'm-1', tpsId: 't-1' } as Partial<CollectionNote>));
+    expect(screen.queryByText('Machine QR')).toBeNull();
+    expect(screen.queryByText('Linked documents')).toBeNull();
+    expect(screen.queryByRole('link', { name: /Third-Party Services/ })).toBeNull();
+    expect(document.querySelector('img[alt*="QR" i], canvas, svg[data-testid="qr"]')).toBeNull();
+  });
+  it('still prints the machine QR on the PDF', async () => {
+    pdf.collectionNotePdf.mockResolvedValue(new Blob(['%PDF']));
+    renderNote(note('Scheduled'));
+    fireEvent.click(screen.getByRole('button', { name: /Download PDF/ }));
+    await vi.waitFor(() => expect(pdf.collectionNotePdf).toHaveBeenCalledTimes(1));
+    expect(pdf.collectionNotePdf.mock.calls[0][1]).toMatchObject({ id: 'mc-1', fleetNo: 'J101', serialNumber: 'SN1' });
   });
 });

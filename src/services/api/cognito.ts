@@ -83,10 +83,34 @@ export async function cognitoSignIn(email: string, password: string): Promise<Co
   return toTokens(res.AuthenticationResult);
 }
 
+/** Signs in and returns the id token only (used once by sign-up to create the company). */
+export async function cognitoIdToken(email: string, password: string): Promise<string> {
+  return (await cognitoSignIn(email, password)).idToken;
+}
+
 /** Exchanges the refresh token for a new id token. */
 export async function cognitoRefresh(refreshToken: string): Promise<CognitoTokens> {
   const res = await call('InitiateAuth', { AuthFlow: 'REFRESH_TOKEN_AUTH', AuthParameters: { REFRESH_TOKEN: refreshToken } });
   return toTokens(res.AuthenticationResult);
+}
+
+/**
+ * Self sign-up: creates an unconfirmed login. Cognito emails a 6-digit code to the address.
+ * Throws CognitoError: UsernameExistsException (email already registered), InvalidPasswordException.
+ */
+export async function cognitoSignUp(email: string, password: string): Promise<void> {
+  const username = email.trim().toLowerCase();
+  await call('SignUp', { Username: username, Password: password, UserAttributes: [{ Name: 'email', Value: username }] });
+}
+
+/** Confirms the emailed code. Throws CognitoError: CodeMismatchException, ExpiredCodeException. */
+export async function cognitoConfirmSignUp(email: string, code: string): Promise<void> {
+  await call('ConfirmSignUp', { Username: email.trim().toLowerCase(), ConfirmationCode: code.trim() });
+}
+
+/** Sends a new code to an unconfirmed login. */
+export async function cognitoResendCode(email: string): Promise<void> {
+  await call('ResendConfirmationCode', { Username: email.trim().toLowerCase() });
 }
 
 /** Best effort: invalidates the refresh token on the server. */

@@ -109,8 +109,8 @@ export function PipelineBoard({ quotations, selectedId, onSelect, onDropPhase }:
                   >
                     <button className="w-full p-3 text-left" onClick={() => onSelect(q)}>
                       <div className="font-mono text-xs font-semibold">{m.number}</div>
-                      <div className="mt-0.5 text-sm font-medium">{m.opportunity}</div>
-                      <div className="text-xs text-muted-foreground">{m.customerName}</div>
+                      <div className="mt-0.5 text-sm font-medium">{m.customerName}</div>
+                      {m.contactName && <div className="text-xs text-muted-foreground">POC: {m.contactName}</div>}
                       <div className="font-mono text-xs text-muted-foreground">{m.hireAgreementNo}</div>
                       <div className="mt-1 text-sm tabular-nums text-muted-foreground">{m.amountLabel}</div>
                     </button>

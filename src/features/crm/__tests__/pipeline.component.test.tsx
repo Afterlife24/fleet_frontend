@@ -74,10 +74,10 @@ describe('CRM pipeline board (API)', () => {
     for (const h of ['Awaiting', 'Tender', 'Won']) expect(screen.getByTestId(`amount-${h}`).textContent).toBe('AED 1,000');
     // Collapsed: just the badge and the count, no amount and no cards.
     expect(screen.queryByTestId('amount-Lost')).toBeNull();
-    expect(col('Lost').queryByText('Opp L1')).toBeNull();
+    expect(col('Lost').queryByText('QT-2026-L1')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /show lost quotations/ }));
     expect(screen.getByTestId('amount-Lost').textContent).toBe('AED 1,000');
-    expect(col('Lost').getByText('Opp L1')).toBeTruthy();
+    expect(col('Lost').getByText('QT-2026-L1')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Hide lost quotations' }));
     expect(screen.queryByTestId('amount-Lost')).toBeNull();
     expect(screen.queryByRole('button', { name: /^(Tender|Won|Lost)$/ })).toBeNull();
@@ -96,13 +96,18 @@ describe('CRM pipeline board (API)', () => {
 describe('CRM details (API)', () => {
   it('shows the details with names and saves edits through PATCH with the row version', async () => {
     api.quotations.list.mockResolvedValue(page([
-      q('A1', 'AWAITING', { probability: 40, priority: 2, contactName: 'Mr ABC', source: 'Referral', tags: ['Boom lift'], salesUserName: 'ABC', salesUserId: 'u-1' }),
+      q('A1', 'AWAITING', { probability: 40, priority: 2, contactName: 'Mr ABC', contactPhone: '+971 50 123 4567', email: 'abc@abc.test', source: 'Referral', tags: ['Boom lift'], salesUserName: 'ABC', salesUserId: 'u-1' }),
     ]));
     api.quotations.update.mockResolvedValue(q('A1', 'AWAITING', { probability: 80, rowVersion: 6 }));
     renderPage();
-    await openCard('Awaiting', 'Opp A1');
+    await openCard('Awaiting', 'QT-2026-A1');
     expect(screen.getByText('40%')).toBeTruthy();
     expect(screen.getByText('Mr ABC')).toBeTruthy();
+    expect(screen.getByText('+971 50 123 4567')).toBeTruthy();
+    expect(screen.getByText('abc@abc.test')).toBeTruthy();
+    expect(screen.getByText('POC details')).toBeTruthy();
+    expect(screen.queryByText('CRM details')).toBeNull();
+    expect(screen.getByText('Quotation expiry date')).toBeTruthy();
     expect(screen.getByText('Referral')).toBeTruthy();
     expect(screen.getByText('Boom lift')).toBeTruthy();
     expect(screen.getAllByText('ABC').length).toBeGreaterThan(0);
@@ -113,7 +118,9 @@ describe('CRM details (API)', () => {
     await waitFor(() => expect(api.quotations.update).toHaveBeenCalledTimes(1));
     const [id, rowVersion, patch] = api.quotations.update.mock.calls[0];
     expect([id, rowVersion]).toEqual(['A1', 5]);
-    expect(patch).toMatchObject({ probability: 80, priority: 2, contactName: 'Mr ABC', source: 'Referral', tags: ['Boom lift', 'Urgent'] });
+    expect(patch).toMatchObject({
+      probability: 80, priority: 2, contactName: 'Mr ABC', contactPhone: '+971 50 123 4567', email: 'abc@abc.test', source: 'Referral', tags: ['Boom lift', 'Urgent'],
+    });
     await waitFor(() => expect(screen.queryByTestId('details-editor')).toBeNull());
   });
 });
@@ -121,10 +128,10 @@ describe('CRM details (API)', () => {
 describe('CRM Status panel (API)', () => {
   it('opens on card click, replaces on another click and closes', async () => {
     renderPage();
-    await openCard('Awaiting', 'Opp A1');
+    await openCard('Awaiting', 'QT-2026-A1');
     expect(screen.getAllByTestId('status-editor')).toHaveLength(1);
     expect(screen.getByText('QT-2026-A1 · ABC Company LLC')).toBeTruthy();
-    fireEvent.click(col('Tender').getByText('Opp T1'));
+    fireEvent.click(col('Tender').getByText('QT-2026-T1'));
     expect(screen.getAllByTestId('status-editor')).toHaveLength(1);
     expect(screen.getByText('QT-2026-T1 · ABC Company LLC')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'Escape' });
@@ -134,7 +141,7 @@ describe('CRM Status panel (API)', () => {
 
   it('offers the manual Awaiting to Won action and keeps Save disabled until a different allowed status is chosen', async () => {
     renderPage();
-    await openCard('Awaiting', 'Opp A1');
+    await openCard('Awaiting', 'QT-2026-A1');
     expect(statusSelect().value).toBe('Awaiting');
     expect(save().disabled).toBe(true);
     const won = within(statusSelect()).getByRole('option', { name: /Won/ }) as HTMLOptionElement;
@@ -145,7 +152,7 @@ describe('CRM Status panel (API)', () => {
 
   it('moves Awaiting to Won without a reason, sending the row version and an idempotency submission id', async () => {
     renderPage();
-    await openCard('Awaiting', 'Opp A1');
+    await openCard('Awaiting', 'QT-2026-A1');
     fireEvent.change(statusSelect(), { target: { value: 'Won' } });
     expect(screen.queryByLabelText('Reason')).toBeNull();
     fireEvent.click(save());
@@ -158,7 +165,7 @@ describe('CRM Status panel (API)', () => {
 
   it('saves a move, closes the panel and reloads the list; reopening shows the phase history from the API', async () => {
     renderPage();
-    await openCard('Awaiting', 'Opp A1');
+    await openCard('Awaiting', 'QT-2026-A1');
     await screen.findByText('Created as Awaiting');
     api.quotations.list.mockResolvedValue(page([
       q('A1', 'TENDER', { rowVersion: 6 }), q('T1', 'TENDER'), q('L1', 'LOST', { lostReason: 'x' }), q('W1', 'WON'),
@@ -166,10 +173,10 @@ describe('CRM Status panel (API)', () => {
     api.quotations.history.mockResolvedValue({ items: [historyDto('h1', 'A1', null, 'AWAITING'), historyDto('h2', 'A1', 'AWAITING', 'TENDER')] });
     fireEvent.change(statusSelect(), { target: { value: 'Tender' } });
     fireEvent.click(save());
-    await waitFor(() => expect(col('Tender').getByText('Opp A1')).toBeTruthy());
+    await waitFor(() => expect(col('Tender').getByText('QT-2026-A1')).toBeTruthy());
     // A successful status change closes the panel.
     await waitFor(() => expect(screen.queryByTestId('status-editor')).toBeNull());
-    await openCard('Tender', 'Opp A1');
+    await openCard('Tender', 'QT-2026-A1');
     await waitFor(() => expect(statusSelect().value).toBe('Tender'));
     expect(save().disabled).toBe(true);
     await screen.findByText('Awaiting → Tender');
@@ -177,7 +184,7 @@ describe('CRM Status panel (API)', () => {
 
   it('requires a reason for Lost and sends it', async () => {
     renderPage();
-    await openCard('Awaiting', 'Opp A1');
+    await openCard('Awaiting', 'QT-2026-A1');
     fireEvent.change(statusSelect(), { target: { value: 'Lost' } });
     expect(screen.getByRole('alert').textContent).toMatch(/reason is required/i);
     expect(save().disabled).toBe(true);
@@ -193,7 +200,7 @@ describe('CRM Status panel (API)', () => {
   it('requires a reason to reopen a Lost quotation', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /show lost quotations/ }));
-    await openCard('Lost', 'Opp L1');
+    await openCard('Lost', 'QT-2026-L1');
     fireEvent.change(statusSelect(), { target: { value: 'Awaiting' } });
     expect(screen.getByRole('alert').textContent).toMatch(/reason is required/i);
     expect(save().disabled).toBe(true);
@@ -205,7 +212,7 @@ describe('CRM Status panel (API)', () => {
 
   it('disables every other option for a Won quotation', async () => {
     renderPage();
-    await openCard('Won', 'Opp W1');
+    await openCard('Won', 'QT-2026-W1');
     const others = within(statusSelect()).getAllByRole('option').filter((o) => (o as HTMLOptionElement).value !== 'Won');
     expect(others.every((o) => (o as HTMLOptionElement).disabled)).toBe(true);
   });
@@ -215,7 +222,7 @@ describe('CRM Status panel (API)', () => {
       code: 'INVALID_TRANSITION', message: 'Cannot move quotation from Awaiting to Lost', status: 422, correlationId: 'corr-422',
     }));
     renderPage();
-    await openCard('Awaiting', 'Opp A1');
+    await openCard('Awaiting', 'QT-2026-A1');
     fireEvent.change(statusSelect(), { target: { value: 'Lost' } });
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Price too high' } });
     fireEvent.click(save());
@@ -230,7 +237,7 @@ describe('CRM Status panel (API)', () => {
   it('on 409 STALE_VERSION shows a conflict message, offers a reload and keeps the entered reason', async () => {
     api.quotations.changePhase.mockRejectedValue(staleError());
     renderPage();
-    await openCard('Awaiting', 'Opp A1');
+    await openCard('Awaiting', 'QT-2026-A1');
     fireEvent.change(statusSelect(), { target: { value: 'Lost' } });
     fireEvent.change(screen.getByLabelText('Reason'), { target: { value: 'Price too high' } });
     fireEvent.click(save());
@@ -284,7 +291,7 @@ describe('CRM errors (API)', () => {
     expect(err.textContent).toContain('/api/v1');
     expect(err.textContent).toContain('corr-503');
     expect(screen.queryByTestId('column-Awaiting')).toBeNull();
-    expect(screen.queryByText(/^Opp /)).toBeNull();
+    expect(screen.queryByText(/^QT-2026-/)).toBeNull();
   });
 
   it('shows a connection error that names /api/v1 when the session could not start', async () => {

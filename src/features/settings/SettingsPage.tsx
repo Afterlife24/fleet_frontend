@@ -5,7 +5,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuthStore } from '@/store/authStore';
-import { useOrgStore } from '@/store/orgStore';
+import { ApiErrorNotice } from '@/components/common/ApiStatus';
+import { CompanyProfileWarning } from '@/components/common/CompanyProfileWarning';
+import { LoadingState } from '@/components/common/EmptyState';
+import { COUNTRIES } from '@/constants/companyProfile';
+import { useCompanyProfile, useUpdateCompanyProfile } from '@/hooks/useApiResources';
+import type { CompanyDto } from '@/types/api';
 import { toastSuccess } from '@/lib/toast-helper';
 import { cn } from '@/lib/utils';
 import { Building2, Bell, Copy } from 'lucide-react';
@@ -22,104 +27,13 @@ const NOTIF_SETTINGS = [
 
 export function SettingsPage() {
   const user = useAuthStore((s) => s.user);
-  const getOrg = useOrgStore((s) => s.getOrg);
-  const updateOrgProfile = useOrgStore((s) => s.updateOrgProfile);
-  const org = user ? getOrg(user.orgId) : undefined;
-  const isOwner = !!user && (user.isOwner || user.role === 'Managing Director' || user.role === 'Executive Manager');
-
-  const [companyName, setCompanyName] = useState(org?.name ?? user?.orgName ?? '');
-  const [tradeLicense, setTradeLicense] = useState(org?.tradeLicense ?? '');
-  const [companyTrn, setCompanyTrn] = useState(org?.companyTrn ?? '');
-  const [companyAddress, setCompanyAddress] = useState(org?.companyAddress ?? '');
-  const [companyPhone, setCompanyPhone] = useState(org?.companyPhone ?? '');
-  const [companyEmail, setCompanyEmail] = useState(org?.companyEmail ?? '');
-
   const [notifStates, setNotifStates] = useState<Record<string, boolean>>(
     Object.fromEntries(NOTIF_SETTINGS.map((s) => [s.label, s.defaultEnabled]))
   );
-
-  const copyCode = () => {
-    if (org?.code) {
-      navigator.clipboard?.writeText(org.code);
-      toastSuccess(`Company code ${org.code} copied`);
-    }
-  };
-
-  const saveProfile = () => {
-    if (!user) return;
-    updateOrgProfile(user.orgId, {
-      name: companyName,
-      tradeLicense,
-      companyTrn,
-      companyAddress,
-      companyPhone,
-      companyEmail,
-    });
-    toastSuccess('Company profile saved');
-  };
-
   return (
     <div className="space-y-5">
       <PageHeader title="Settings" description="Company profile and notification preferences" />
-
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Building2 className="h-4 w-4 text-primary" /> Company Profile
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
-            <div className="space-y-1.5">
-              <Label>Company name</Label>
-              <Input value={companyName} onChange={(e) => setCompanyName(e.target.value)} disabled={!isOwner} />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Company code</Label>
-              <div className="flex items-center gap-2">
-                <Input value={org?.code ?? '—'} readOnly className="font-mono" />
-                <Button type="button" variant="outline" size="sm" onClick={copyCode}><Copy className="h-4 w-4" /></Button>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Trade License No.</Label>
-              <Input value={tradeLicense} onChange={(e) => setTradeLicense(e.target.value)} disabled={!isOwner} placeholder="e.g. JA-TL-2024-001" />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>VAT Registration No. (TRN)</Label>
-              <Input value={companyTrn} onChange={(e) => setCompanyTrn(e.target.value)} disabled={!isOwner} placeholder="e.g. 100234567800003" />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Company Phone</Label>
-              <Input value={companyPhone} onChange={(e) => setCompanyPhone(e.target.value)} disabled={!isOwner} placeholder="+971 4 123 4567" />
-            </div>
-
-            <div className="space-y-1.5">
-              <Label>Company Email</Label>
-              <Input type="email" value={companyEmail} onChange={(e) => setCompanyEmail(e.target.value)} disabled={!isOwner} placeholder="info@company.com" />
-            </div>
-
-            <div className="sm:col-span-2 space-y-1.5">
-              <Label>Company Address</Label>
-              <Input value={companyAddress} onChange={(e) => setCompanyAddress(e.target.value)} disabled={!isOwner} placeholder="e.g. Office 1204, Business Centre, Dubai, UAE" />
-            </div>
-          </div>
-
-          {isOwner ? (
-            <div className="flex justify-end">
-              <Button size="sm" onClick={saveProfile}>Save changes</Button>
-            </div>
-          ) : (
-            <p className="text-xs text-muted-foreground">Only the company owner can edit the profile.</p>
-          )}
-        </CardContent>
-      </Card>
-
+      <CompanyProfileCard canEdit={!!user && (user.isOwner || user.role === 'Managing Director' || user.role === 'Executive Manager')} />
       <Card className="p-0">
         <CardHeader className="pb-0 pt-5 px-5">
           <CardTitle className="flex items-center gap-2 text-base">
@@ -158,5 +72,108 @@ export function SettingsPage() {
         </div>
       </Card>
     </div>
+  );
+}
+
+type ProfileForm = Record<'name' | 'tradeLicense' | 'taxRegistrationNo' | 'address' | 'city' | 'countryCode' | 'phone' | 'email', string>;
+
+const formOf = (c: CompanyDto): ProfileForm => ({
+  name: c.name, tradeLicense: c.tradeLicense ?? '', taxRegistrationNo: c.taxRegistrationNo ?? '',
+  address: c.address.trim().toLowerCase() === 'not set' ? '' : c.address, city: c.city ?? '', countryCode: c.countryCode ?? '',
+  phone: c.phone ?? '', email: c.email ?? '',
+});
+
+/** Company profile, read from and saved to the server (`/company`). These details are printed on quotations. */
+function CompanyProfileCard({ canEdit }: { canEdit: boolean }) {
+  const company = useCompanyProfile();
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Building2 className="h-4 w-4 text-primary" /> Company Profile
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {company.isError && <ApiErrorNotice error={company.error} onRetry={() => void company.refetch()} />}
+        {company.isLoading && <LoadingState />}
+        {company.data && <ProfileEditor key={company.data.rowVersion} company={company.data} canEdit={canEdit} />}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ProfileEditor({ company, canEdit }: { company: CompanyDto; canEdit: boolean }) {
+  const update = useUpdateCompanyProfile();
+  const [form, setForm] = useState<ProfileForm>(() => formOf(company));
+  const [error, setError] = useState<unknown>(null);
+  const set = (k: keyof ProfileForm, v: string) => setForm((f) => ({ ...f, [k]: v }));
+  const blank = (Object.keys(form) as (keyof ProfileForm)[]).filter((k) => form[k].trim() === '');
+
+  const copyCode = () => {
+    navigator.clipboard?.writeText(company.code);
+    toastSuccess(`Company code ${company.code} copied`);
+  };
+  const save = async () => {
+    setError(null);
+    try {
+      await update.mutateAsync({
+        rowVersion: company.rowVersion,
+        patch: {
+          name: form.name.trim(), tradeLicense: form.tradeLicense.trim() || null, taxRegistrationNo: form.taxRegistrationNo.trim() || null,
+          address: form.address.trim(), city: form.city.trim() || null, countryCode: form.countryCode || null,
+          phone: form.phone.trim() || null, email: form.email.trim() || null,
+        },
+      });
+      toastSuccess('Company profile saved');
+    } catch (err) {
+      setError(err);
+    }
+  };
+  const field = (k: keyof ProfileForm, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={`cp-${k}`}>{label} <span className="text-rose-600">*</span></Label>
+      <Input id={`cp-${k}`} value={form[k]} onChange={(e) => set(k, e.target.value)} disabled={!canEdit} {...props} />
+    </div>
+  );
+
+  return (
+    <>
+      <CompanyProfileWarning />
+      {error != null && <ApiErrorNotice error={error} />}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {field('name', 'Company name')}
+        <div className="space-y-1.5">
+          <Label>Company code</Label>
+          <div className="flex items-center gap-2">
+            <Input value={company.code} readOnly className="font-mono" />
+            <Button type="button" variant="outline" size="sm" onClick={copyCode} aria-label="Copy company code"><Copy className="h-4 w-4" /></Button>
+          </div>
+        </div>
+        {field('tradeLicense', 'Trade License No.', { placeholder: 'e.g. TL-2024-001' })}
+        {field('taxRegistrationNo', 'VAT Registration No. (TRN)', { placeholder: 'e.g. 100234567800003' })}
+        {field('phone', 'Company Phone', { type: 'tel', placeholder: '+971 4 123 4567' })}
+        {field('email', 'Company Email', { type: 'email', placeholder: 'info@company.com' })}
+        <div className="sm:col-span-2">{field('address', 'Company Address', { placeholder: 'e.g. Office 1204, Business Centre' })}</div>
+        {field('city', 'City')}
+        <div className="space-y-1.5">
+          <Label htmlFor="cp-countryCode">Country <span className="text-rose-600">*</span></Label>
+          <select id="cp-countryCode" value={form.countryCode} onChange={(e) => set('countryCode', e.target.value)} disabled={!canEdit}
+            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60">
+            <option value="">Select a country</option>
+            {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </select>
+        </div>
+      </div>
+      {canEdit ? (
+        <div className="flex items-center justify-end gap-3">
+          {blank.length > 0 && <span className="text-xs text-muted-foreground">Fill in every field marked * to complete the profile.</span>}
+          <Button size="sm" disabled={update.isPending || !form.name.trim() || !form.address.trim()} onClick={() => void save()}>
+            {update.isPending ? 'Saving...' : 'Save changes'}
+          </Button>
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">Only the company owner can edit the profile.</p>
+      )}
+    </>
   );
 }

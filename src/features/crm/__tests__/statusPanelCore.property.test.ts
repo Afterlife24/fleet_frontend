@@ -10,7 +10,7 @@ const phase = fc.constantFrom<QuotationPhase>(...PHASES);
 
 function quotation(p: QuotationPhase): Quotation {
   return {
-    id: 'q-prop', orgId: 'org-p', number: 'QT-2026-0001', opportunity: 'Opp', hireAgreementNo: 'HA-2026-00001',
+    id: 'q-prop', orgId: 'org-p', number: 'QT-2026-0001', hireAgreementNo: 'HA-2026-00001',
     customerId: 'CUST-000125', customerName: 'ABC Company LLC', amount: 1000, currency: 'AED', phase: p,
     createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
     history: [{ id: 'h0', timestamp: '2026-01-01T00:00:00.000Z', user: 'u', fromPhase: null, toPhase: p }],

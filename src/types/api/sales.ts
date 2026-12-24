@@ -9,7 +9,6 @@ export interface QuotationDto {
   branchId: string | null;
   customerId: string;
   quotationNo: string;
-  opportunity: string;
   email: string | null;
   crmHaReference: string | null;
   amount: string;
@@ -44,7 +43,6 @@ export interface QuotationDto {
 /** `POST /api/v1/quotations` (requires `Idempotency-Key`). */
 export interface QuotationCreateDto {
   customerId: string;
-  opportunity: string;
   email?: string | null;
   crmHaReference?: string | null;
   amount: string | number;
@@ -169,7 +167,10 @@ export interface CustomerLpoDto {
   validUntil: string | null;
   amount: string | null;
   currencyCode: string;
+  /** The attached LPO file (PDF, PNG or JPEG); download through `/files/:id/content`. */
   fileId: string | null;
+  fileName: string | null;
+  fileContentType: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;

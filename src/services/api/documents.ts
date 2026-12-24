@@ -33,15 +33,28 @@ export interface DeliveryNoteDto {
   qtNumber: string | null;
   /** Text encoded in the Delivery Note QR (built by the server). */
   qrPayload: string;
-  /** Set when a Site Supervisor scanned the QR to confirm the delivery. */
+  /** Set when the delivery was confirmed: a Site Supervisor scanned the QR, or someone pressed "Mark as delivered". */
   confirmedAt: string | null;
   confirmedByName: string | null;
+  confirmationMethod: 'QR_SCAN' | 'MANUAL' | null;
+  /** The quotation's POC (point of contact at the customer). */
+  pocName: string | null;
+  pocPhone: string | null;
+  pocEmail: string | null;
+  /** The booked machine and the hire period. */
+  assetNo: string;
+  serialNo: string;
+  machineMake: string;
+  machineModel: string;
+  agreementNo: string | null;
+  hireStartDate: string;
+  hireEndDate: string;
   createdAt: string;
   updatedAt: string;
   rowVersion: number;
 }
 export interface DeliveryNoteCreateDto {
-  /** The quotation (Awaiting or Won) the note is raised for; the server finds or creates its planner booking. */
+  /** Any quotation except a Lost one; the server finds or creates its planner booking and marks the quotation Won. */
   quotationId: string;
   /** Must be the hire start date of the quotation's hire agreement (the default). */
   noteDate?: string;
@@ -57,27 +70,35 @@ export interface DeliveryNoteUpdateDto {
   notes?: string | null;
 }
 export interface DeliveryNoteFilters { bookingId?: string }
-/** A quotation a delivery note can be raised for (`GET /delivery-notes/quotations`). */
+/**
+ * A quotation for the New Delivery Note dropdown (`GET /delivery-notes/quotations`): every quotation except Lost ones.
+ * `available` is false, with `reason`, when the note cannot be raised yet (hire agreement not filled in, or a note exists).
+ */
 export interface DeliverableQuotationDto {
   quotationId: string;
   quotationNo: string;
-  phase: 'AWAITING' | 'WON';
+  phase: 'AWAITING' | 'TENDER' | 'WON';
   customerName: string;
-  fleetNo: string;
-  hireStartDate: string;
-  hireEndDate: string;
+  fleetNo: string | null;
+  hireStartDate: string | null;
+  hireEndDate: string | null;
   deliveryAddress: string | null;
+  available: boolean;
+  reason: string | null;
 }
 
 /** `/api/v1/delivery-notes`: one per booking (a second create is 409 DUPLICATE). */
 export const deliveryNotesApi = {
   ...collectionApi<DeliveryNoteDto, DeliveryNoteCreateDto, DeliveryNoteUpdateDto, DeliveryNoteFilters>('/delivery-notes'),
-  /** Quotations that are Awaiting or Won, have fleet and hire dates, and no delivery note yet. */
+  /** Every quotation except Lost ones, each marked available or not (with the reason). */
   deliverableQuotations: (opts: Opts = {}) =>
     apiRequest<{ items: DeliverableQuotationDto[] }>('/delivery-notes/quotations', opts),
   /** Site Supervisor scan of the Delivery Note QR: marks the note Delivered, puts the fleet On Hire and the quotation Won. */
   confirmScan: (payload: string, opts: Opts = {}) =>
     apiRequest<DeliveryNoteDto>('/delivery-notes/confirm-scan', { method: 'POST', body: { payload }, ...opts }),
+  /** "Mark as delivered" after the user confirmed: same effect as the scan (Delivered, fleet On Hire, quotation Won). */
+  markDelivered: (id: string, rowVersion: number, opts: Opts = {}) =>
+    apiRequest<DeliveryNoteDto>(`/delivery-notes/${encodeURIComponent(id)}/deliver`, { method: 'POST', body: {}, rowVersion, ...opts }),
 };
 
 // ---- MQD reports

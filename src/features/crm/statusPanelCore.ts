@@ -61,14 +61,14 @@ export function columnSummary(qs: readonly Quotation[], phase: QuotationPhase): 
 }
 
 export interface CardModel {
-  number: string; opportunity: string; customerName: string; hireAgreementNo: string; amountLabel: string;
+  number: string; customerName: string; contactName: string; hireAgreementNo: string; amountLabel: string;
 }
 
 export function cardModel(q: Quotation): CardModel {
   return {
     number: q.number,
-    opportunity: q.opportunity,
     customerName: q.customerName,
+    contactName: q.contactName ?? '',
     hireAgreementNo: q.hireAgreementNo && q.hireAgreementNo.trim() ? q.hireAgreementNo : '—',
     amountLabel: formatAedWhole(q.amount),
   };

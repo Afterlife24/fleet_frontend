@@ -17,8 +17,6 @@ export interface PhaseHistoryEntry {
 export interface Quotation extends BaseEntity {
   orgId: string;
   number: string;
-  /** Opportunity title, e.g. "ABC Company - Boom Lift Hire" */
-  opportunity: string;
   /** One per company. A repeat quotation from the same company reuses it. */
   hireAgreementNo: string;
   email?: string;
@@ -31,12 +29,14 @@ export interface Quotation extends BaseEntity {
   lostAt?: ISODate;
   lostBy?: string;
   salesRep?: string;
+  /** Quotation expiry date. */
   validUntil?: ISODate;
   notes?: string;
-  /** CRM details (Odoo-style opportunity fields). */
+  /** Sales details. */
   probability?: number;
   /** 0-3 stars. */
   priority?: number;
+  /** POC (point of contact at the customer): name, phone and `email`. */
   contactName?: string;
   contactPhone?: string;
   expectedClosing?: ISODate;
@@ -46,7 +46,7 @@ export interface Quotation extends BaseEntity {
   history: PhaseHistoryEntry[];
 }
 
-export type QuotationDraft = Pick<Quotation, 'opportunity' | 'customerName' | 'amount'> &
+export type QuotationDraft = Pick<Quotation, 'customerName' | 'amount'> &
   Partial<Pick<Quotation, 'customerId' | 'hireAgreementNo' | 'email' | 'currency' | 'salesRep' | 'validUntil' | 'notes'>>;
 
 export const DEFAULT_LOST_REASONS = [

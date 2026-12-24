@@ -9,7 +9,6 @@ const quotationArb: fc.Arbitrary<Quotation> = fc.record({
   id: fc.uuid(),
   orgId: fc.constant('org-p'),
   number: fc.integer({ min: 1, max: 9999 }).map((n) => `QT-2026-${String(n).padStart(4, '0')}`),
-  opportunity: fc.string({ minLength: 1, maxLength: 30 }),
   hireAgreementNo: fc.oneof(
     fc.constant(''),
     fc.integer({ min: 1, max: 99999 }).map((n) => `HA-2026-${String(n).padStart(5, '0')}`),
@@ -70,7 +69,7 @@ describe('Property 11: Card content', () => {
       fc.property(quotationArb, (q) => {
         const m = cardModel(q);
         expect(m.number).toBe(q.number);
-        expect(m.opportunity).toBe(q.opportunity);
+        expect(m.contactName).toBe(q.contactName ?? '');
         expect(m.customerName).toBe(q.customerName);
         expect(m.hireAgreementNo).toBe(q.hireAgreementNo === '' ? '—' : q.hireAgreementNo);
         expect(m.amountLabel).toBe(`AED ${withCommas(q.amount)}`);

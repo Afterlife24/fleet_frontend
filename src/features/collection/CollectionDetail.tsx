@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Ban, Download, ExternalLink, FileText, RefreshCw, Truck, Upload } from 'lucide-react';
+import { Ban, Download, RefreshCw, Truck, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { InfoGrid, InfoRow, SectionTitle } from '@/components/common/InfoGrid';
 import { ApiErrorNotice, errorText } from '@/components/common/ApiStatus';
-import { MachineQrPanel } from '@/features/fleet/MachineQrPanel';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
 import {
   activeSignedCopy, docSnapshot, fetchCollectionNote, openStoredFile, useAttachSignedCopy, useCancelCollection,
@@ -85,6 +84,7 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteId, !!note]);
 
+  // Used for the PDF only: its QR is printed on the collection note PDF, not shown on this page.
   const machine = useMemo(() => (note ? machineOf(note) : null), [note]);
 
   if (notesQuery.isLoading) return <p className="text-sm text-muted-foreground">Loading...</p>;
@@ -319,30 +319,6 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
         </div>
       )}
 
-      <SectionTitle>Linked documents</SectionTitle>
-      <ul className="space-y-1 text-sm">
-        <li className="flex items-center gap-2">
-          <FileText className="h-4 w-4" />
-          {note.mqdId ? (
-            <Link className="text-primary underline" to={`/mqd?id=${note.mqdId}`}>
-              MQD <ExternalLink className="inline h-3 w-3" />
-            </Link>
-          ) : (
-            <span className="text-muted-foreground">No MQD linked</span>
-          )}
-        </li>
-        <li className="flex items-center gap-2">
-          <FileText className="h-4 w-4" />
-          {note.tpsId ? (
-            <Link className="text-primary underline" to={`/docs/third-party-services?id=${note.tpsId}`}>
-              Third-Party Services <ExternalLink className="inline h-3 w-3" />
-            </Link>
-          ) : (
-            <span className="text-muted-foreground">No Third-Party Services document linked</span>
-          )}
-        </li>
-      </ul>
-
       <SectionTitle>Signed copy</SectionTitle>
       <div className="space-y-2 text-sm">
         <p>
@@ -374,14 +350,6 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
         )}
       </div>
 
-      {machine && (
-        <>
-          <SectionTitle>Machine QR</SectionTitle>
-          <div className="max-w-xs">
-            <MachineQrPanel machine={machine} />
-          </div>
-        </>
-      )}
     </div>
   );
 }

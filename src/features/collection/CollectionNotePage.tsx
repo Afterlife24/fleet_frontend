@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { CheckCircle2, CircleDashed, ExternalLink, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { SlideOver } from '@/components/common/SlideOver';
 import { LoadingState } from '@/components/common/EmptyState';
@@ -9,7 +9,8 @@ import { DataTable, type Column } from '@/components/tables/DataTable';
 import { Button } from '@/components/ui/button';
 import { CollectionDetail } from '@/features/collection/CollectionDetail';
 import { InitiateDialog } from '@/features/collection/InitiateDialog';
-import { useCollectionNotes } from '@/hooks/api/useCollectionApi';
+import { useCollectionNotes, useMqdReports } from '@/hooks/api/useCollectionApi';
+import { collectionMqdFor, mqdLink } from '@/features/collection/collectionMqd';
 import type { InitiateResult } from '@/services/collectionDocs';
 import type { CollectionNote } from '@/types/collection';
 
@@ -33,6 +34,7 @@ export function CollectionNotePage() {
 function CollectionNotes() {
   const notesQuery = useCollectionNotes();
   const notes = notesQuery.data ?? [];
+  const mqds = useMqdReports().data ?? [];
   const location = useLocation();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -81,6 +83,46 @@ function CollectionNotes() {
     { key: 'date', header: 'Collection Date', sortable: true, sortAccessor: (n) => collectionDate(n), render: (n) => collectionDate(n) },
     { key: 'remarks', header: 'Remarks', sortable: true, sortAccessor: (n) => n.remarks, render: (n) => n.remarks || '—' },
     { key: 'status', header: 'Status', sortable: true, sortAccessor: (n) => n.status, render: (n) => <span className="text-xs text-muted-foreground">{n.status}</span> },
+    // The On Hire MQD of the quotation: open it to add the Off Hire photos and details and complete it.
+    {
+      key: 'mqd', header: 'MQD', sortable: true, sortAccessor: (n) => collectionMqdFor(n, mqds)?.number ?? '',
+      render: (n) => {
+        const m = collectionMqdFor(n, mqds);
+        if (!m) {
+          return (
+            <Link to="/mqd" className="text-xs text-muted-foreground underline" onClick={(e) => e.stopPropagation()}>
+              No MQD yet
+            </Link>
+          );
+        }
+        return (
+          <Link
+            to={mqdLink(m.id)} className="inline-flex items-center gap-1 font-mono text-xs text-primary underline"
+            aria-label={`Open MQD ${m.number}`} onClick={(e) => e.stopPropagation()}
+          >
+            {m.number} <ExternalLink className="h-3 w-3" />
+          </Link>
+        );
+      },
+    },
+    {
+      key: 'mqdStatus', header: 'MQD status', sortable: true, sortAccessor: (n) => collectionMqdFor(n, mqds)?.status ?? '',
+      render: (n) => {
+        const m = collectionMqdFor(n, mqds);
+        if (!m) return <span className="text-xs text-muted-foreground">—</span>;
+        return (
+          <div className="flex flex-col" data-testid={`mqd-status-${n.id}`}>
+            <span className={m.completed
+              ? 'inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700'
+              : 'inline-flex w-fit items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800'}
+            >
+              {m.completed ? <CheckCircle2 className="h-3 w-3" /> : <CircleDashed className="h-3 w-3" />}{m.status}
+            </span>
+            <span className="mt-0.5 text-[11px] text-muted-foreground">{m.detail}</span>
+          </div>
+        );
+      },
+    },
   ];
 
   if (notesQuery.isLoading) return <LoadingState />;

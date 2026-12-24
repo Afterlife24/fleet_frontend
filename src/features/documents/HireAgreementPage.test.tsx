@@ -29,31 +29,17 @@ import { HireAgreementPage } from './HireAgreementPage';
 import { useAuthStore, JA_ORG_ID } from '@/store/authStore';
 import { useOrgStore } from '@/store/orgStore';
 import { useBookingStore } from '@/store/bookingStore';
-import { ApiClientError } from '@/services/api/http';
 import type { Booking } from '@/types/booking';
 import {
   agreementDto, branchDto, customerDto, page, quotationDto, renderScreen, setSessionReady, staleError, unavailableError,
 } from '@/test-support/apiScreens';
 
-const ABC = 'ABC Company LLC';
 const AGREEMENT_NO = 'HA-2026-ha1';
-
-function quotationSelect(): HTMLSelectElement {
-  return screen.getByText('Quotation:').parentElement!.querySelector('select') as HTMLSelectElement;
-}
 
 async function openAgreement() {
   const cell = await screen.findByText(AGREEMENT_NO);
   fireEvent.click(within(cell.closest('tr') as HTMLElement).getByRole('button', { name: 'Edit' }));
   await screen.findByText(`Editing ${AGREEMENT_NO}`);
-}
-
-async function startNewAgreement() {
-  fireEvent.click(await screen.findByRole('button', { name: /New Agreement/ }));
-  await screen.findByText('New Agreement', { selector: 'span' });
-  fireEvent.change(screen.getByDisplayValue('— Select Customer —'), { target: { value: ABC } });
-  await waitFor(() => expect(within(quotationSelect()).getByText(/QT-2026-q1/)).toBeTruthy());
-  fireEvent.change(quotationSelect(), { target: { value: 'q1' } });
 }
 
 describe('HireAgreementPage (API)', () => {
@@ -85,38 +71,38 @@ describe('HireAgreementPage (API)', () => {
     expect(screen.getByText('AED 1,260.00')).toBeTruthy();
   });
 
-  it('disables the quotation select and shows a notice when CRM is inactive', async () => {
+  it('has no New Agreement button: agreements are created with their quotation in CRM', async () => {
+    renderScreen(<HireAgreementPage />);
+    expect(await screen.findByText(AGREEMENT_NO)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /New Agreement/i })).toBeNull();
+    expect(screen.queryByText(/New Agreement/i)).toBeNull();
+    expect(screen.getByText(/created with it in CRM/)).toBeTruthy();
+    cleanup();
+    api.agreements.list.mockResolvedValue(page([]));
+    renderScreen(<HireAgreementPage />);
+    expect(await screen.findByText(/Create a quotation in CRM: its hire agreement is created with it/)).toBeTruthy();
+  });
+  it('shows the quotation and the customer of the agreement, read only', async () => {
+    renderScreen(<HireAgreementPage />);
+    await openAgreement();
+    await waitFor(() => expect(screen.getByTestId('agreement-quotation').textContent).toContain('QT-2026-q2'));
+    expect(screen.getByTestId('agreement-quotation').querySelector('select')).toBeNull();
+    expect(screen.getByTestId('agreement-customer-name').textContent).toBe('ABC Company LLC');
+    expect(screen.getByTestId('agreement-customer-name').querySelector('select, input')).toBeNull();
+    expect(screen.getByTestId('agreement-customer-id').textContent).toBe('CUST-000125');
+    expect(screen.getByTestId('agreement-total').textContent).toBe('1,260.00'); // the server's totals
+  });
+  it('shows a notice when CRM is inactive', async () => {
     useOrgStore.getState().deactivateApp(JA_ORG_ID, 'crm');
     renderScreen(<HireAgreementPage />);
     await openAgreement();
-    await waitFor(() => expect(quotationSelect().disabled).toBe(true));
     expect(screen.getByText('CRM app is inactive')).toBeTruthy();
   });
-
-  it('creates an agreement with the quotation and customer ids and shows the totals from the server response', async () => {
-    api.agreements.create.mockResolvedValue(agreementDto('ha9', 'q1', { agreementNo: 'HA-2026-0009', subtotal: '1500.00', vatAmount: '75.00', totalAmount: '1575.00' }));
+  it('fills the equipment from the chosen fleet, offers payment methods as a list, and saves the fleet id', async () => {
+    api.agreements.list.mockResolvedValue(page([agreementDto('ha1', 'q2', { paymentMethod: 'Bank transfer' })]));
+    api.agreements.update.mockResolvedValue(agreementDto('ha1', 'q2', { rowVersion: 3 }));
     renderScreen(<HireAgreementPage />);
-    await startNewAgreement();
-    expect(screen.getByTestId('agreement-total').textContent).toBe('—'); // no client-side calculation
-    fireEvent.change(screen.getByPlaceholderText('Equipment Name'), { target: { value: 'Boom Lift' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(api.agreements.create).toHaveBeenCalledTimes(1));
-    const [body, submissionId] = api.agreements.create.mock.calls[0];
-    expect(body).toMatchObject({ quotationId: 'q1', customerId: 'c-1', status: 'Active', equipmentName: 'Boom Lift' });
-    expect(body).not.toHaveProperty('totalAmount');
-    expect(body).not.toHaveProperty('subtotal');
-    expect(typeof submissionId).toBe('string');
-    await waitFor(() => expect(screen.getByTestId('agreement-total').textContent).toBe('1,575.00'));
-    expect(screen.getByTestId('agreement-subtotal').textContent).toBe('1,500.00');
-    expect(screen.getByTestId('agreement-vat').textContent).toBe('75.00');
-    expect(toastSuccess).toHaveBeenCalledWith('Agreement created');
-  });
-
-  it('fills the equipment from the chosen fleet, offers payment methods as a list, and sends the fleet id', async () => {
-    api.agreements.create.mockResolvedValue(agreementDto('ha9', 'q1'));
-    renderScreen(<HireAgreementPage />);
-    await startNewAgreement();
+    await openAgreement();
     fireEvent.change(screen.getByLabelText('Fleet'), { target: { value: 'm-7' } });
     const serial = screen.getByPlaceholderText('Serial Number') as HTMLInputElement;
     expect(serial.value).toBe('SN-007');
@@ -126,29 +112,13 @@ describe('HireAgreementPage (API)', () => {
     expect(Array.from(method.options).map((o) => o.value)).toEqual(['', 'Bank transfer', 'Cheque', 'Cash', 'Card', 'Credit']);
     fireEvent.change(method, { target: { value: 'Cheque' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(api.agreements.create).toHaveBeenCalledTimes(1));
-    expect(api.agreements.create.mock.calls[0][0]).toMatchObject({
+    await waitFor(() => expect(api.agreements.update).toHaveBeenCalledTimes(1));
+    expect(api.agreements.update.mock.calls[0][2]).toMatchObject({
       machineId: 'm-7', equipmentName: 'JLG', equipmentModel: '600S', serialNumber: 'SN-007', paymentMethod: 'Cheque',
     });
+    expect(api.agreements.create).not.toHaveBeenCalled();
+    expect(toastSuccess).toHaveBeenCalledWith('Agreement saved');
   });
-  it('on AGREEMENT_EXISTS shows the server message, keeps the values and offers the existing agreement', async () => {
-    api.agreements.list.mockResolvedValue(page([agreementDto('ha1', 'q1')]));
-    api.agreements.create.mockRejectedValue(new ApiClientError({
-      code: 'AGREEMENT_EXISTS', message: 'This quotation already has a hire agreement', status: 409, correlationId: 'corr-ae',
-    }));
-    renderScreen(<HireAgreementPage />);
-    await startNewAgreement();
-    fireEvent.change(screen.getByPlaceholderText('Equipment Name'), { target: { value: 'Keep this' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    const err = await screen.findByTestId('api-error');
-    expect(err.textContent).toContain('already has a hire agreement');
-    expect(err.textContent).toContain('corr-ae');
-    expect((screen.getByPlaceholderText('Equipment Name') as HTMLInputElement).value).toBe('Keep this');
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(`Open existing agreement ${AGREEMENT_NO}`) }));
-    await screen.findByText(`Editing ${AGREEMENT_NO}`);
-  });
-
   it('sends the row version as the update precondition and shows the server totals after the save', async () => {
     api.agreements.update.mockResolvedValue(agreementDto('ha1', 'q2', { rowVersion: 3, totalAmount: '2100.00' }));
     renderScreen(<HireAgreementPage />);

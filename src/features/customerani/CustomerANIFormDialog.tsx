@@ -21,6 +21,7 @@ interface FormValues {
   trn: string;
   attn: string;
   email: string;
+  companyEmail: string;
   address: string;
   billingAddress: string;
   attl: number;
@@ -38,18 +39,19 @@ interface Props {
 }
 
 const EMPTY: FormValues = {
-  customerName: '', customerId: '', trn: '', attn: '', email: '',
+  customerName: '', customerId: '', trn: '', attn: '', email: '', companyEmail: '',
   address: '', billingAddress: '', attl: 0, contactNumber: '',
   branchId: '', status: 'Active', aniRavaliActive: false, notes: '',
 };
 
 /** API field name -> form field name, so server field errors land on the right input. */
 const FIELD_MAP: Record<string, keyof FormValues> = {
-  name: 'customerName', customerCode: 'customerId', taxRegistrationNo: 'trn', attn: 'attn', email: 'email',
+  name: 'customerName', customerCode: 'customerId', taxRegistrationNo: 'trn', attn: 'attn', email: 'email', companyEmail: 'companyEmail',
   address: 'address', billingAddress: 'billingAddress', creditLimit: 'attl', phone: 'contactNumber',
   branchId: 'branchId', status: 'status', notes: 'notes',
 };
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const orNull = (v: string) => (v.trim() === '' ? null : v.trim());
 
 export function CustomerANIFormDialog({ open, onClose, editRecord }: Props) {
@@ -77,6 +79,7 @@ export function CustomerANIFormDialog({ open, onClose, editRecord }: Props) {
         trn: editRecord.trn,
         attn: editRecord.attn ?? '',
         email: editRecord.email ?? '',
+        companyEmail: editRecord.companyEmail ?? '',
         address: editRecord.address,
         billingAddress: editRecord.billingAddress ?? '',
         attl: editRecord.attl,
@@ -98,8 +101,9 @@ export function CustomerANIFormDialog({ open, onClose, editRecord }: Props) {
     const body = {
       name: values.customerName.trim(),
       taxRegistrationNo: orNull(values.trn),
-      attn: orNull(values.attn),
-      email: orNull(values.email),
+      attn: values.attn.trim(),
+      email: values.email.trim(),
+      companyEmail: values.companyEmail.trim(),
       phone: values.contactNumber.trim(),
       address: values.address.trim(),
       billingAddress: orNull(values.billingAddress),
@@ -114,10 +118,8 @@ export function CustomerANIFormDialog({ open, onClose, editRecord }: Props) {
         await updateMutation.mutateAsync({ id: editRecord.id, rowVersion, patch: body });
         toastSuccess('Customer updated');
       } else {
-        await createMutation.mutateAsync({
-          body: { ...body, ...(values.customerId.trim() ? { customerCode: values.customerId.trim() } : {}) },
-          submissionId: submission.id(),
-        });
+        // The customer ID is allocated by the server.
+        await createMutation.mutateAsync({ body, submissionId: submission.id() });
         submission.renew();
         toastSuccess('Customer created');
       }
@@ -157,24 +159,17 @@ export function CustomerANIFormDialog({ open, onClose, editRecord }: Props) {
           {apiError != null && <ApiErrorNotice error={apiError} onReload={() => void reload()} reloading={reloading} />}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 
-            <div className="sm:col-span-2 space-y-1.5">
-              <Label htmlFor="customerName">Customer Name <span className="text-rose-500">*</span></Label>
+            <p className="sm:col-span-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Company</p>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="customerName">Company Name <span className="text-rose-500">*</span></Label>
               <Input
                 id="customerName"
-                {...register('customerName', { required: 'Customer name is required' })}
-                placeholder="e.g. Al Futtaim Engineering"
+                {...register('customerName', { validate: (v) => v.trim() !== '' || 'Company name is required' })}
+                placeholder="e.g. ABC Company LLC"
                 className={cn(errors.customerName && 'border-rose-400')}
               />
               {errors.customerName && <p className="text-xs text-rose-500">{errors.customerName.message}</p>}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="customerId">Customer ID</Label>
-              <Input
-                id="customerId" {...register('customerId')} placeholder="Allocated when empty"
-                disabled={isEdit} title={isEdit ? 'The customer ID cannot be changed' : undefined}
-              />
-              {errors.customerId && <p className="text-xs text-rose-500">{errors.customerId.message}</p>}
             </div>
 
             <div className="space-y-1.5">
@@ -187,29 +182,56 @@ export function CustomerANIFormDialog({ open, onClose, editRecord }: Props) {
               />
               {errors.trn && <p className="text-xs text-rose-500">{errors.trn.message}</p>}
             </div>
+            <div className="sm:col-span-2 space-y-1.5">
+              <Label htmlFor="companyEmail">Company Email <span className="text-rose-500">*</span></Label>
+              <Input
+                id="companyEmail" type="email"
+                {...register('companyEmail', {
+                  validate: (v) => (v.trim() === '' ? 'Company email is required' : EMAIL_RE.test(v.trim()) || 'Enter a valid email'),
+                })}
+                placeholder="info@company.com"
+                className={cn(errors.companyEmail && 'border-rose-400')}
+              />
+              {errors.companyEmail && <p className="text-xs text-rose-500">{errors.companyEmail.message}</p>}
+            </div>
+            <p className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Point of contact</p>
 
             <div className="space-y-1.5">
-              <Label htmlFor="attn">Attention (Attn)</Label>
-              <Input id="attn" {...register('attn')} placeholder="e.g. Mr. Ahmed Khan" />
+              <Label htmlFor="attn">Contact Person <span className="text-rose-500">*</span></Label>
+              <Input
+                id="attn"
+                {...register('attn', { validate: (v) => v.trim() !== '' || 'Contact person is required' })}
+                placeholder="e.g. Mr KLM"
+                className={cn(errors.attn && 'border-rose-400')}
+              />
+              {errors.attn && <p className="text-xs text-rose-500">{errors.attn.message}</p>}
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="contactNumber">Contact Number <span className="text-rose-500">*</span></Label>
+              <Label htmlFor="contactNumber">Contact Phone <span className="text-rose-500">*</span></Label>
               <Input
                 id="contactNumber"
-                {...register('contactNumber', { required: 'Contact number is required' })}
+                {...register('contactNumber', { validate: (v) => v.trim() !== '' || 'Contact phone is required' })}
                 placeholder="+971 50 1234567"
                 className={cn(errors.contactNumber && 'border-rose-400')}
               />
               {errors.contactNumber && <p className="text-xs text-rose-500">{errors.contactNumber.message}</p>}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" {...register('email')} placeholder="accounts@company.com" />
+            <div className="sm:col-span-2 space-y-1.5">
+              <Label htmlFor="email">Contact Email <span className="text-rose-500">*</span></Label>
+              <Input
+                id="email" type="email"
+                {...register('email', {
+                  validate: (v) => (v.trim() === '' ? 'Contact email is required' : EMAIL_RE.test(v.trim()) || 'Enter a valid email'),
+                })}
+                placeholder="accounts@company.com"
+                className={cn(errors.email && 'border-rose-400')}
+              />
               {errors.email && <p className="text-xs text-rose-500">{errors.email.message}</p>}
             </div>
 
+            <p className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account</p>
             <div className="space-y-1.5">
               <Label htmlFor="attl">ATTL (Credit Limit AED)</Label>
               <Input id="attl" type="number" min={0} step={1000} {...register('attl', { valueAsNumber: true })} placeholder="500000" />
@@ -224,7 +246,10 @@ export function CustomerANIFormDialog({ open, onClose, editRecord }: Props) {
                 className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
               >
                 <option value="">No branch</option>
-                {(branches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+                {/* The company's branches (Branches plugin); archived branches are not offered. */}
+                {(branches.data ?? [])
+                  .filter((b) => b.active || b.id === editRecord?.branchId)
+                  .map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
             </div>
 

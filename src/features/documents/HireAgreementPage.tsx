@@ -4,49 +4,27 @@ import { DataTable, type Column } from '@/components/tables/DataTable';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/common/EmptyState';
-import { ApiErrorNotice, ApiSessionGate, describeApiError, errorText } from '@/components/common/ApiStatus';
+import { ApiErrorNotice, ApiSessionGate, errorText } from '@/components/common/ApiStatus';
 import {
-  fetchAgreement, useCreateAgreement, useCrmData, useCustomerRecords, useFleetMachines, useSubmission, useUpdateAgreement,
+  fetchAgreement, useCrmData, useCustomerRecords, useFleetMachines, useUpdateAgreement,
 } from '@/hooks/useApiResources';
 import { agreementFromDto } from '@/services/api/mappers';
 import { HireAgreementInUseError, findAllocationsForAgreement } from '@/services/hireLink';
 import { useAuthStore, JA_ORG_ID } from '@/store/authStore';
 import { useOrgStore } from '@/store/orgStore';
 import type { HireAgreement } from '@/types/hireagreement';
-import type { HireAgreementCreateDto, HireAgreementUpdateDto } from '@/types/api';
-import type { CustomerANI } from '@/types/customerani';
+import type { HireAgreementUpdateDto } from '@/types/api';
 import { cn } from '@/lib/utils';
-import { ValueSelect } from '@/components/common/ValueSelect';
 import { PAYMENT_METHODS } from '@/constants/paymentMethods';
-import { Plus, Download, ArrowLeft, FileText, Trash2 } from 'lucide-react';
+import { Download, ArrowLeft, FileText, Trash2 } from 'lucide-react';
+import { ValueSelect } from '@/components/common/ValueSelect';
 import { toastSuccess, toastError } from '@/lib/toast-helper';
+import { CompanyProfileWarning } from '@/components/common/CompanyProfileWarning';
+import { useCompanyProfile } from '@/hooks/useApiResources';
 
 
 function formatMoney(n: number) {
   return n.toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function emptyForm(org: { name?: string; tradeLicense?: string; companyTrn?: string; companyAddress?: string; companyPhone?: string; companyEmail?: string } | undefined): Partial<HireAgreement> {
-  return {
-    agreementNo: '',
-    date: new Date().toISOString().slice(0, 10),
-    status: 'Draft',
-    lessorName: org?.name ?? '',
-    lessorTradeLicense: org?.tradeLicense ?? '',
-    lessorTrn: org?.companyTrn ?? '',
-    lessorAddress: org?.companyAddress ?? '',
-    lessorPhone: org?.companyPhone ?? '',
-    lessorEmail: org?.companyEmail ?? '',
-    quotationId: '',
-    customerId: '', customerName: '', customerTrn: '',
-    attn: '', contactPerson: '', contactNumber: '',
-    customerEmail: '', billingAddress: '',
-    equipmentName: '', equipmentModel: '', serialNumber: '',
-    quantity: 1, capacity: '', workingHeight: '',
-    deliveryLocation: '', hireStartDate: '', hireEndDate: '', hireDuration: '30 days',
-    monthlyRental: 0, transportationCharges: 0, subtotal: 0, vat: 0, totalAmount: 0,
-    paymentTerms: '30 Days', securityDeposit: 0, paymentMethod: 'Bank transfer',
-  };
 }
 
 const TERMS = (lessor: string, customer: string) => [
@@ -73,10 +51,7 @@ export function HireAgreementPage() {
 function HireAgreementScreen() {
   const crm = useCrmData();
   const customerQuery = useCustomerRecords();
-  const createMutation = useCreateAgreement();
   const updateMutation = useUpdateAgreement();
-  const submission = useSubmission();
-
   const agreements = crm.data?.agreements;
   const customers = customerQuery.data ?? [];
   const fleetQuery = useFleetMachines();
@@ -86,7 +61,18 @@ function HireAgreementScreen() {
   const orgId = user?.orgId ?? JA_ORG_ID;
   const getOrg = useOrgStore((s) => s.getOrg);
   const crmActive = useOrgStore((s) => s.isAppActive(orgId, 'crm'));
-  const org = user ? getOrg(user.orgId) : undefined;
+  // Lessor details come from the server company profile (Settings); the browser store is only a fallback.
+  const companyProfile = useCompanyProfile().data;
+  const browserOrg = user ? getOrg(user.orgId) : undefined;
+  const org = companyProfile ? {
+    ...browserOrg,
+    name: companyProfile.name,
+    tradeLicense: companyProfile.tradeLicense ?? '',
+    companyTrn: companyProfile.taxRegistrationNo ?? '',
+    companyAddress: [companyProfile.address, companyProfile.city, companyProfile.countryCode].filter(Boolean).join(', '),
+    companyPhone: companyProfile.phone ?? '',
+    companyEmail: companyProfile.email ?? '',
+  } : browserOrg;
 
   const [view, setView] = useState<'list' | 'form'>('list');
   const [editRecord, setEditRecord] = useState<Partial<HireAgreement> | null>(null);
@@ -95,22 +81,11 @@ function HireAgreementScreen() {
   const [saveError, setSaveError] = useState<unknown>(null);
   const [reloading, setReloading] = useState(false);
 
-  // Form field state
+  // Form field state. Every agreement belongs to its quotation (created with it, same number), so the form only
+  // fills in an existing agreement: there is no "New Agreement", and the quotation and customer are fixed.
   const [form, setForm] = useState<Partial<HireAgreement>>({});
-  const quotationOptions = {
-    active: crmActive,
-    options: (crm.data?.quotations ?? []).filter((q) => !!form.customerName && q.customerName === form.customerName),
-  };
+  const quotation = (crm.data?.quotations ?? []).find((q) => q.id === form.quotationId);
   const customerMap = new Map(customers.map((c) => [c.id, { code: c.customerId, name: c.customerName }]));
-  const isEditing = !!editRecord?.id;
-
-  const openNew = () => {
-    setForm(emptyForm(org));
-    setEditRecord(null);
-    setSaveError(null);
-    setView('form');
-  };
-
   const openEdit = (rec: HireAgreement) => {
     setForm({ ...rec });
     setEditRecord(rec);
@@ -120,47 +95,6 @@ function HireAgreementScreen() {
 
   const setField = <K extends keyof HireAgreement>(key: K, val: HireAgreement[K]) => {
     setForm((prev) => ({ ...prev, [key]: val }));
-  };
-
-  // Auto-fill when Customer Name is selected from dropdown
-  const handleCustomerNameSelect = (name: string) => {
-    const match = customers.find((c) => c.customerName === name);
-    if (match) {
-      setForm((prev) => ({
-        ...prev,
-        customerName: match.customerName,
-        customerId: match.customerId,
-        customerTrn: match.trn,
-        attn: match.attn ?? '',
-        contactPerson: match.attn ?? '',
-        contactNumber: match.contactNumber,
-        customerEmail: match.email ?? '',
-        billingAddress: match.billingAddress ?? match.address,
-        quotationId: '',
-      }));
-    } else {
-      setField('customerName', name);
-    }
-  };
-
-  // Auto-fill customer details when Customer ID changes
-  const handleCustomerIdChange = (id: string) => {
-    setField('customerId', id);
-    const match = customers.find((c) => c.customerId.toLowerCase() === id.toLowerCase());
-    if (match) {
-      setForm((prev) => ({
-        ...prev,
-        customerId: id,
-        customerName: match.customerName,
-        customerTrn: match.trn,
-        attn: match.attn ?? '',
-        contactPerson: match.attn ?? '',
-        contactNumber: match.contactNumber,
-        customerEmail: match.email ?? '',
-        billingAddress: match.billingAddress ?? match.address,
-        quotationId: '',
-      }));
-    }
   };
 
   // Fleet dropdown: the machines; picking one fills the equipment fields from the machine (same as CRM New quotation).
@@ -201,31 +135,15 @@ function HireAgreementScreen() {
   };
 
   const handleSave = async () => {
+    if (!editRecord?.id) return;
     setSaveError(null);
     try {
-      if (editRecord?.id) {
-        const dto = await updateMutation.mutateAsync({
-          id: editRecord.id, rowVersion: editRecord.rowVersion ?? 0,
-          patch: { ...equipmentFields(), status: form.status ?? 'Active' },
-        });
-        showSaved(dto);
-        toastSuccess('Agreement saved');
-      } else {
-        const quotationId = form.quotationId ?? '';
-        const customerUuid = crm.data?.quotationCustomerIds.get(quotationId);
-        if (!quotationId || !customerUuid) {
-          setSaveError(new Error('Select a customer and one of their quotations before saving.'));
-          return;
-        }
-        const body: HireAgreementCreateDto = {
-          ...(equipmentFields() as Omit<HireAgreementCreateDto, 'quotationId' | 'customerId'>),
-          quotationId, customerId: customerUuid, status: 'Active',
-        };
-        const dto = await createMutation.mutateAsync({ body, submissionId: submission.id() });
-        submission.renew();
-        showSaved(dto);
-        toastSuccess('Agreement created');
-      }
+      const dto = await updateMutation.mutateAsync({
+        id: editRecord.id, rowVersion: editRecord.rowVersion ?? 0,
+        patch: { ...equipmentFields(), status: form.status ?? 'Active' },
+      });
+      showSaved(dto);
+      toastSuccess('Agreement saved');
     } catch (err) {
       // The form keeps every entered value.
       setSaveError(err);
@@ -246,10 +164,6 @@ function HireAgreementScreen() {
       setReloading(false);
     }
   };
-
-  const existingForQuotation = describeApiError(saveError).code === 'AGREEMENT_EXISTS'
-    ? (agreements ?? []).find((a) => a.quotationId === form.quotationId && a.status !== 'Cancelled')
-    : undefined;
 
   const handleDownload = () => {
     setIsPrinting(true);
@@ -306,12 +220,7 @@ function HireAgreementScreen() {
       <div className="space-y-5">
         <PageHeader
           title="Quotation / Hire Agreement"
-          description="Create, manage and download equipment hire agreements"
-          actions={
-            <Button size="sm" onClick={openNew}>
-              <Plus className="mr-1.5 h-4 w-4" /> New Agreement
-            </Button>
-          }
+          description="Every quotation has its hire agreement, created with it in CRM. Open one to fill it in, save and download it."
         />
         {isLoading ? <LoadingState /> : (
           <DataTable<HireAgreement>
@@ -324,7 +233,7 @@ function HireAgreementScreen() {
             onRowClick={(r) => openEdit(r)}
             rowKey={(r) => r.id}
             pageSize={10}
-            emptyMessage="No hire agreements yet. Click 'New Agreement' to create one."
+            emptyMessage="No hire agreements yet. Create a quotation in CRM: its hire agreement is created with it."
           />
         )}
       </div>
@@ -342,14 +251,14 @@ function HireAgreementScreen() {
           <ArrowLeft className="mr-1.5 h-4 w-4" /> Back to List
         </Button>
         <span className="text-sm text-muted-foreground">
-          {editRecord ? `Editing ${f.agreementNo}` : 'New Agreement'}
+          Editing {f.agreementNo}
         </span>
         <div className="ml-auto flex gap-2">
           <Button size="sm" variant="outline" onClick={handleDownload}>
             <Download className="mr-1.5 h-4 w-4" /> Download / Print
           </Button>
-          <Button size="sm" onClick={handleSave} disabled={createMutation.isPending || updateMutation.isPending}>
-            {createMutation.isPending || updateMutation.isPending ? 'Saving…' : 'Save'}
+          <Button size="sm" onClick={handleSave} disabled={updateMutation.isPending}>
+            {updateMutation.isPending ? 'Saving…' : 'Save'}
           </Button>
         </div>
       </div>
@@ -357,14 +266,10 @@ function HireAgreementScreen() {
       {saveError != null && (
         <div className="mx-auto max-w-4xl space-y-2 print:hidden">
           <ApiErrorNotice error={saveError} onReload={() => void reloadEditRecord()} reloading={reloading} />
-          {existingForQuotation && (
-            <Button size="sm" variant="outline" onClick={() => openEdit(existingForQuotation)}>
-              Open existing agreement {existingForQuotation.agreementNo}
-            </Button>
-          )}
         </div>
       )}
 
+      <CompanyProfileWarning className="mx-auto max-w-4xl print:hidden" />
       {/* ── THE PRINTABLE / FORM DOCUMENT ────────────────────────────────── */}
       <div
         ref={printRef}
@@ -405,20 +310,12 @@ function HireAgreementScreen() {
                   onChange={(e) => setField('date', e.target.value)}
                 />
               </p>
-              <p className="mt-1 print:hidden"><span className="font-semibold">Quotation:</span>{' '}
-                <select
-                  className="border-b border-gray-300 bg-transparent text-xs w-48 focus:outline-none disabled:opacity-60"
-                  value={f.quotationId ?? ''}
-                  disabled={!quotationOptions.active || isEditing}
-                  onChange={(e) => setField('quotationId', e.target.value)}
-                >
-                  <option value="">— Select —</option>
-                  {quotationOptions.options.map((q) => (
-                    <option key={q.id} value={q.id}>{q.number} · {q.opportunity} · {q.phase}</option>
-                  ))}
-                </select>
+              <p className="mt-1 print:hidden" data-testid="agreement-quotation"><span className="font-semibold">Quotation:</span>{' '}
+                {quotation
+                  ? `${quotation.number} · ${quotation.phase}${quotation.contactName ? ` · POC ${quotation.contactName}` : ''}`
+                  : f.agreementNo || '-'}
               </p>
-              {!quotationOptions.active && (
+              {!crmActive && (
                 <p className="mt-0.5 text-[10px] text-gray-500 print:hidden">CRM app is inactive</p>
               )}
             </div>
@@ -478,37 +375,14 @@ function HireAgreementScreen() {
                 </tr>
               </thead>
               <tbody>
-                {/* Customer Name FIRST — dropdown auto-fills all other fields */}
+                {/* The customer is the quotation's (set in CRM); it is shown, not chosen here. */}
                 <tr className="even:bg-gray-50">
                   <td className="border border-gray-200 px-3 py-1.5 font-medium">Customer Name</td>
-                  <td className="border border-gray-200 px-3 py-1.5">
-                    <select
-                      className="w-full border-b border-gray-300 bg-transparent focus:outline-none print:border-none"
-                      value={f.customerName ?? ''}
-                      disabled={isEditing}
-                      onChange={(e) => handleCustomerNameSelect(e.target.value)}
-                    >
-                      <option value="">— Select Customer —</option>
-                      {(customers as CustomerANI[] ?? []).map((c) => (
-                        <option key={c.id} value={c.customerName}>{c.customerName}</option>
-                      ))}
-                    </select>
-                  </td>
+                  <td className="border border-gray-200 px-3 py-1.5" data-testid="agreement-customer-name">{f.customerName || '-'}</td>
                 </tr>
-                {/* Customer ID — auto-filled, still editable */}
                 <tr>
                   <td className="border border-gray-200 px-3 py-1.5 font-medium">Customer ID</td>
-                  <td className="border border-gray-200 px-3 py-1.5">
-                    <ValueSelect
-                      ariaLabel="Customer ID"
-                      className="h-8 border-0 border-b border-gray-300 rounded-none bg-transparent px-0 shadow-none print:appearance-none"
-                      value={f.customerId ?? ''}
-                      disabled={isEditing}
-                      onChange={handleCustomerIdChange}
-                      placeholder="— Select Customer ID —"
-                      options={(customers as CustomerANI[] ?? []).map((c) => ({ value: c.customerId, label: `${c.customerId} · ${c.customerName}` }))}
-                    />
-                  </td>
+                  <td className="border border-gray-200 px-3 py-1.5 font-mono text-xs" data-testid="agreement-customer-id">{f.customerId || '-'}</td>
                 </tr>
                 {([
                   ['TRN No.', 'customerTrn'],
@@ -630,15 +504,15 @@ function HireAgreementScreen() {
                 </tr>
                 <tr className="bg-gray-50">
                   <td className="border border-gray-200 px-3 py-1.5">Subtotal</td>
-                  <td className="border border-gray-200 px-3 py-1.5 text-right font-medium" data-testid="agreement-subtotal">{isEditing ? formatMoney(f.subtotal ?? 0) : '—'}</td>
+                  <td className="border border-gray-200 px-3 py-1.5 text-right font-medium" data-testid="agreement-subtotal">{formatMoney(f.subtotal ?? 0)}</td>
                 </tr>
                 <tr>
                   <td className="border border-gray-200 px-3 py-1.5">VAT</td>
-                  <td className="border border-gray-200 px-3 py-1.5 text-right" data-testid="agreement-vat">{isEditing ? formatMoney(f.vat ?? 0) : '—'}</td>
+                  <td className="border border-gray-200 px-3 py-1.5 text-right" data-testid="agreement-vat">{formatMoney(f.vat ?? 0)}</td>
                 </tr>
                 <tr className="bg-blue-50">
                   <td className="border border-gray-200 px-3 py-1.5 font-bold text-blue-800">TOTAL AMOUNT</td>
-                  <td className="border border-gray-200 px-3 py-1.5 text-right font-bold text-blue-800" data-testid="agreement-total">{isEditing ? formatMoney(f.totalAmount ?? 0) : '—'}</td>
+                  <td className="border border-gray-200 px-3 py-1.5 text-right font-bold text-blue-800" data-testid="agreement-total">{formatMoney(f.totalAmount ?? 0)}</td>
                 </tr>
               </tbody>
             </table>
@@ -740,8 +614,8 @@ function HireAgreementScreen() {
         <Button variant="outline" onClick={handleDownload}>
           <Download className="mr-1.5 h-4 w-4" /> Download / Print
         </Button>
-        <Button onClick={handleSave} disabled={createMutation.isPending || updateMutation.isPending}>
-          {createMutation.isPending || updateMutation.isPending ? 'Saving…' : 'Save Agreement'}
+        <Button onClick={handleSave} disabled={updateMutation.isPending}>
+          {updateMutation.isPending ? 'Saving…' : 'Save Agreement'}
         </Button>
       </div>
 

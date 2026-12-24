@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
   customers: { list: vi.fn() },
   agreements: { list: vi.fn() },
   branches: { list: vi.fn() },
+  fetchBlob: vi.fn(),
+  saveBlob: vi.fn(),
 }));
 vi.mock('@/services/api/customerLpos', () => ({ customerLposApi: api.lpos }));
 // Keep the real exports (FileScanError, ...) and make the scan wait read the fake file service of this test.
@@ -32,6 +34,10 @@ vi.mock('@/services/api/quotations', () => ({ quotationsApi: api.quotations }));
 vi.mock('@/services/api/customers', () => ({ customersApi: api.customers }));
 vi.mock('@/services/api/hireAgreements', () => ({ hireAgreementsApi: api.agreements }));
 vi.mock('@/services/api/company', () => ({ branchesApi: api.branches }));
+vi.mock('@/services/api/fileDownload', () => ({ fetchFileBlob: api.fetchBlob }));
+vi.mock('@/services/collectionPdf', async (orig) => ({
+  ...(await orig<typeof import('@/services/collectionPdf')>()), downloadBlob: api.saveBlob,
+}));
 
 import { LpoPage } from './LpoPage';
 import {
@@ -146,5 +152,47 @@ describe('LPO page (API)', () => {
     const err = await screen.findByTestId('api-error');
     expect(err.textContent).toContain('/api/v1');
     expect(screen.queryByText('LPO-l1')).toBeNull();
+  });
+});
+
+describe('LPO attachment column', () => {
+  it('has an Attachment column: a download button with the file name, or a dash when nothing is attached', async () => {
+    api.lpos.list.mockResolvedValue(page([
+      lpoDto('l1', 'q1', { lpoNo: 'LPO-ABC-1', fileId: 'f-1', fileName: 'ABC LPO signed.pdf', fileContentType: 'application/pdf' }),
+      lpoDto('l2', 'q1', { lpoNo: 'LPO-ABC-2' }),
+    ]));
+    renderScreen(<LpoPage />);
+    await screen.findByText('LPO-ABC-1');
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent?.trim())).toContain('Attachment');
+    expect(screen.getByRole('button', { name: 'Download attachment ABC LPO signed.pdf of LPO LPO-ABC-1' })).toBeTruthy();
+    const row2 = screen.getByText('LPO-ABC-2').closest('tr') as HTMLElement;
+    expect(row2.querySelector('button[aria-label^="Download attachment"]')).toBeNull();
+    expect(row2.textContent).toContain('—');
+  });
+  it('downloads the stored file under its name without opening the edit form', async () => {
+    api.lpos.list.mockResolvedValue(page([lpoDto('l1', 'q1', { lpoNo: 'LPO-ABC-1', fileId: 'f-1', fileName: 'ABC LPO signed.pdf' })]));
+    const blob = new Blob(['%PDF']);
+    api.fetchBlob.mockResolvedValue(blob);
+    renderScreen(<LpoPage />);
+    fireEvent.click(await screen.findByRole('button', { name: /Download attachment ABC LPO signed.pdf/ }));
+    await waitFor(() => expect(api.saveBlob).toHaveBeenCalledWith(blob, 'ABC LPO signed.pdf'));
+    expect(api.fetchBlob).toHaveBeenCalledWith('f-1');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+  it('names a file without a stored name after the LPO number, and shows a failed download as an error', async () => {
+    api.lpos.list.mockResolvedValue(page([lpoDto('l1', 'q1', { lpoNo: 'LPO / 7', fileId: 'f-7', fileName: null, fileContentType: 'image/png' })]));
+    api.fetchBlob.mockRejectedValueOnce(new Error('File not found')).mockResolvedValueOnce(new Blob(['png']));
+    renderScreen(<LpoPage />);
+    const btn = await screen.findByRole('button', { name: /Download attachment LPO-7.png/ });
+    fireEvent.click(btn);
+    await waitFor(() => expect(toasts.error).toHaveBeenCalledWith(expect.stringContaining('File not found')));
+    fireEvent.click(btn);
+    await waitFor(() => expect(api.saveBlob).toHaveBeenCalledWith(expect.any(Blob), 'LPO-7.png'));
+  });
+  it('shows the attached file name in the edit form', async () => {
+    api.lpos.list.mockResolvedValue(page([lpoDto('l1', 'q1', { lpoNo: 'LPO-ABC-1', fileId: 'f-1', fileName: 'ABC LPO signed.pdf' })]));
+    renderScreen(<LpoPage />);
+    fireEvent.click(await screen.findByText('LPO-ABC-1'));
+    expect(await screen.findByText('ABC LPO signed.pdf', { selector: '[role="dialog"] span' })).toBeTruthy();
   });
 });

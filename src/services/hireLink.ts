@@ -74,7 +74,7 @@ export interface LinkSummary {
 export interface QuotationOption {
   id: string;
   number: string;
-  opportunity: string;
+  customerName: string;
   phase: QuotationPhase;
 }
 
@@ -267,7 +267,7 @@ export function listQuotationOptions(
   const options = useCrmStore
     .getState()
     .quotations.filter((q) => q.orgId === orgId && companyKey(q.customerName) === key)
-    .map((q) => ({ id: q.id, number: q.number, opportunity: q.opportunity, phase: q.phase }));
+    .map((q) => ({ id: q.id, number: q.number, customerName: q.customerName, phase: q.phase }));
   return { active: true, options };
 }
 

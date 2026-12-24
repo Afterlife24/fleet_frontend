@@ -12,7 +12,6 @@ function makeQuotation(id: string, phase: QuotationPhase, orgId = ORG): Quotatio
     id,
     orgId,
     number: `QT-${id}`,
-    opportunity: `Opp ${id}`,
     hireAgreementNo: 'HA-2025-00001',
     customerId: 'CUS-1',
     customerName: 'ABC Company',

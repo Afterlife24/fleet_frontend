@@ -8,9 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { cn } from '@/lib/utils';
 import { ApiErrorNotice, describeApiError, errorText } from '@/components/common/ApiStatus';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
-import { Camera, Eye } from 'lucide-react';
+import { Camera, CheckCircle2, Eye } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSubmission } from '@/hooks/useApiResources';
 import {
@@ -107,17 +108,24 @@ interface MQDDialogProps {
   /** Edit mode: prefill from and patch this record. */
   record?: MqdRecord;
   onSaved?: (rec: MqdRecord) => void;
+  /** Opens another MQD (the existing one named by a duplicate error). */
+  onOpenExisting?: (id: string) => void;
 }
 
 const PHOTO_KEYS = [
   'photoBodyLeft', 'photoPlatform', 'photoBodyRight', 'photoFrontSteerLeft', 'photoFrontSteerRight',
   'photoRearDriveLeft', 'photoRearDriveRight', 'photoHourMeter', 'photoCageControls', 'photoFleetSerialReg',
 ] as const;
-/** Off Hire has photos only, so the legacy offHire* text fields are only read, never written. */
+/** Step 1 (On Hire) writes ON_HIRE_TEXT_KEYS; step 2 (Off Hire) writes OFF_HIRE_TEXT_KEYS and the Off Hire signature. */
 const TEXT_KEYS = [
   'leaserNote', 'hirerNote', 'onHireJA', 'onHireHirer', 'onHireDate', 'offHireJA', 'offHireHirer', 'offHireDate',
 ] as const;
 const ON_HIRE_TEXT_KEYS = ['leaserNote', 'hirerNote', 'onHireJA', 'onHireHirer', 'onHireDate'] as const;
+const OFF_HIRE_TEXT_KEYS = ['offHireJA', 'offHireHirer', 'offHireDate'] as const;
+const OFF_HIRE_LABELS: Record<(typeof OFF_HIRE_TEXT_KEYS)[number] | 'offHireHirerSign', string> = {
+  offHireJA: 'JA representative required', offHireHirer: 'Hirer representative required', offHireDate: 'Off hire date required',
+  offHireHirerSign: 'Hirer signature required',
+};
 const OFF_PHOTO_KEYS = PHOTO_KEYS.map((k) => `off_${k}`) as unknown as readonly OffPhotoKey[];
 type OffPhotoKey = `off_${(typeof PHOTO_KEYS)[number]}`;
 /** The server accepts PNG and JPEG images only. */
@@ -162,17 +170,35 @@ const identificationPhotos = [
   { key: 'photoFleetSerialReg', label: 'Fleet No. / Serial No. / Reg.', desc: 'Identification labels' },
 ];
 
-/** One photo slot: a picker until the photo is stored, then view-only (a stored photo is never replaced). */
+/**
+ * One photo slot: a picker until the photo is stored, then view-only (a stored photo is never replaced). A green tick
+ * shows that the slot has a photo: "Uploaded" once stored, "Selected" for a chosen photo that is stored on Save.
+ */
 function PhotoSlot({ control, name, label, desc, stored, disabled }: {
   control: Control<MQDFormData>; name: string; label: string; desc: string; stored?: EvidenceDto; disabled: boolean;
 }) {
   return (
     <FormField
       control={control}
-      name={name as any}
-      render={({ field }) => (
-        <FormItem className="border rounded-lg p-2 bg-white dark:bg-background">
-          <FormLabel className="text-xs font-medium">{label}</FormLabel>
+      name={name as keyof MQDFormData}
+      render={({ field }) => {
+        const chosen = !stored && field.value instanceof File ? (field.value as File) : null;
+        const done = !!stored || !!chosen;
+        return (
+        <FormItem
+          className={cn('relative border rounded-lg p-2 bg-white dark:bg-background', done && 'border-emerald-400 ring-1 ring-emerald-200')}
+          data-testid={`photo-slot-${name}`} data-state={stored ? 'uploaded' : chosen ? 'selected' : 'empty'}
+        >
+          {done && (
+            <span
+              className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 text-[10px] font-medium text-emerald-700"
+              aria-label={stored ? `${label} uploaded` : `${label} selected`}
+            >
+              <CheckCircle2 className="h-4 w-4 fill-emerald-100 text-emerald-600" />
+              {stored ? 'Uploaded' : 'Selected'}
+            </span>
+          )}
+          <FormLabel className="text-xs font-medium pr-16">{label}</FormLabel>
           <p className="text-xs text-muted-foreground mb-1">{desc}</p>
           {stored ? (
             <Button
@@ -184,24 +210,38 @@ function PhotoSlot({ control, name, label, desc, stored, disabled }: {
           ) : disabled ? (
             <p className="flex h-8 items-center text-xs text-muted-foreground">No photo</p>
           ) : (
-            <FormControl>
-              <Input
-                type="file"
-                accept="image/png,image/jpeg"
-                capture="environment"
-                onChange={(e) => field.onChange(e.target.files?.[0])}
-                className="text-xs h-8"
-              />
-            </FormControl>
+            <>
+              <FormControl>
+                <Input
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  capture="environment"
+                  aria-label={`${label} photo`}
+                  onChange={(e) => field.onChange(e.target.files?.[0])}
+                  className="text-xs h-8"
+                />
+              </FormControl>
+              {chosen && <p className="mt-1 truncate text-[10px] text-emerald-700" title={chosen.name}>{chosen.name} (stored when you save)</p>}
+            </>
           )}
           <FormMessage />
         </FormItem>
-      )}
+        );
+      }}
     />
   );
 }
 
-export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
+/** "3 of 10 photos" for a stage: stored plus chosen. */
+function PhotoCount({ count, total }: { count: number; total: number }) {
+  return (
+    <span className={cn('ml-auto rounded-full px-2 py-0.5 text-xs font-medium', count > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-muted text-muted-foreground')}>
+      {count > 0 && <CheckCircle2 className="mr-1 inline h-3 w-3" />}{count} of {total} photos
+    </span>
+  );
+}
+
+export function MQDDialog({ open, onClose, record, onSaved, onOpenExisting }: MQDDialogProps) {
   const world = useCollectionWorld();
   const bookings = useMemo(() => world.data?.bookings ?? [], [world.data]);
   const notes = useMemo(() => world.data?.notes ?? [], [world.data]);
@@ -242,6 +282,15 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
 
   const phase = form.watch('phase');
   const bookingId = form.watch('bookingId');
+  const values = form.watch();
+  const countFor = (keys: readonly string[]) =>
+    keys.filter((k) => storedByRole.has(k) || (values as Record<string, unknown>)[k] instanceof File).length;
+  const onHireCount = countFor(PHOTO_KEYS);
+  const offHireCount = countFor(OFF_PHOTO_KEYS);
+  // A new MQD is always the On Hire (delivery) one; collection MQDs are made from a collection note.
+  const stage: 'onHire' | 'offHire' | 'completed' | 'collection' =
+    record?.phase === 'COLLECTION' ? 'collection' : locked ? 'completed' : onHireSaved ? 'offHire' : 'onHire';
+  const existingId = error != null && describeApiError(error).code === 'DUPLICATE' ? describeApiError(error).fieldErrors.existingId : undefined;
   // Hirer: the customers of the bookings the user can see; the selected booking's customer is filled in by default.
   const hirerOptions = useMemo(
     () => [...new Set(bookings.map((b) => b.customerName).filter((n): n is string => !!n))].sort().map((n) => ({ value: n })),
@@ -272,9 +321,18 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
       const file = (data as Record<string, unknown>)[k];
       return file instanceof File && !storedByRole.has(k) ? [{ key: k, file }] : [];
     });
-    if (completing && photos.length + OFF_PHOTO_KEYS.filter((k) => storedByRole.has(k)).length === 0) {
-      toastError('Upload at least one Off Hire image before completing the MQD');
-      return;
+    if (completing && record?.phase !== 'COLLECTION') {
+      // Step 2 must be filled in: at least one Off Hire photo and the Off Hire details (the server checks the same).
+      let missing = false;
+      for (const k of OFF_HIRE_TEXT_KEYS) {
+        if (!String(data[k] ?? '').trim()) { form.setError(k, { message: OFF_HIRE_LABELS[k] }); missing = true; }
+      }
+      if (!data.offHireHirerSign) { form.setError('offHireHirerSign', { message: OFF_HIRE_LABELS.offHireHirerSign }); missing = true; }
+      if (photos.length + OFF_PHOTO_KEYS.filter((k) => storedByRole.has(k)).length === 0) {
+        toastError('Upload at least one Off Hire image before completing the MQD');
+        return;
+      }
+      if (missing) return;
     }
     if (completing && !window.confirm('After completing, this MQD cannot be edited. Complete now?')) return;
     if (!completing && !onHireSaved && !window.confirm(
@@ -289,10 +347,13 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
     setError(null);
     try {
       const fields: Record<string, unknown> = { ...(record?.fields ?? {}) };
-      // Once On Hire is saved its fields are never rewritten (the server refuses it); Off Hire has photos only.
+      // Once On Hire is saved its fields are never rewritten (the server refuses it); step 2 writes the Off Hire details.
       if (!onHireSaved) {
         for (const k of ON_HIRE_TEXT_KEYS) fields[k] = (data[k] as string | undefined) ?? '';
         fields.onHireHirerSign = String(data.onHireHirerSign);
+      } else {
+        for (const k of OFF_HIRE_TEXT_KEYS) fields[k] = (data[k] as string | undefined) ?? '';
+        fields.offHireHirerSign = String(!!data.offHireHirerSign);
       }
       let saved: MqdRecord;
       let reportId: string;
@@ -345,7 +406,7 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
             id: reportId, rowVersion: savedVersion, patch: { fields: { ...fields, onHireSaved: 'true' } },
           });
           saved = mqdFromDto(lockedDto, { orgId: browserOrgId(), bookings: new Map(bookings.map((b) => [b.id, b])) });
-          toastSuccess('On Hire saved and locked: upload the Off Hire images when the machine returns');
+          toastSuccess('On Hire saved and locked. The MQD now waits for the Off Hire photos and details (step 2)');
         } catch (err) {
           toastError(`MQD saved but On Hire was not locked: ${errorText(err)}`);
         }
@@ -359,7 +420,7 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
           toastError(`MQD saved but not completed: ${errorText(err)}`);
         }
       } else {
-        toastSuccess('MQD saved: you can come back and add the remaining Off Hire images');
+        toastSuccess('MQD saved: add the remaining Off Hire photos and details, then Complete MQD');
       }
       if (photos.length > 0) void evidence.refetch();
       onSaved?.(saved);
@@ -386,10 +447,20 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
         <DialogHeader>
           <DialogTitle>MQD: Machine Quality Document (REF-15)</DialogTitle>
           <DialogDescription>
-            Step 1, On Hire: add the images and details, then Save (this locks On Hire; images stay viewable).
-            Step 2, Off Hire: upload the return images, Save, then Complete MQD (locks everything).
+            Step 1, On Hire: add the photos and details, then Save (this locks On Hire; photos stay viewable).
+            Step 2, Off Hire: when the machine returns, add the return photos and details, then Complete MQD (locks everything).
           </DialogDescription>
         </DialogHeader>
+        {stage !== 'collection' && (
+          <ol className="flex flex-wrap gap-2 text-xs" data-testid="mqd-stage">
+            <li className={cn('rounded-full border px-2.5 py-1', stage === 'onHire' ? 'border-amber-300 bg-amber-50 font-semibold text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-800')}>
+              {stage === 'onHire' ? '1. On Hire photos and details' : <><CheckCircle2 className="mr-1 inline h-3 w-3" />1. On Hire saved</>}
+            </li>
+            <li className={cn('rounded-full border px-2.5 py-1', stage === 'offHire' ? 'border-rose-300 bg-rose-50 font-semibold text-rose-900' : stage === 'completed' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'text-muted-foreground')}>
+              {stage === 'completed' ? <><CheckCircle2 className="mr-1 inline h-3 w-3" />2. Off Hire done</> : stage === 'offHire' ? '2. Waiting for the Off Hire photos and details' : '2. Off Hire (after On Hire is saved)'}
+            </li>
+          </ol>
+        )}
         {locked && (
           <div role="status" data-testid="mqd-completed" className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
             Completed{record?.completedAt ? ` · ${new Date(record.completedAt).toLocaleString()}` : ''}
@@ -411,19 +482,12 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
                     <FormMessage />
                   </FormItem>
                 )} />
-                <FormField control={form.control} name="phase" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phase*</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value} disabled={!!record}>
-                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="HIRE">Hire (delivery) - HMQD</SelectItem>
-                        <SelectItem value="COLLECTION">Collection (return) - MQD</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+                {record?.phase === 'COLLECTION' && (
+                  <div className="space-y-2">
+                    <span className="text-sm font-medium">Phase</span>
+                    <p className="flex h-9 items-center text-sm" data-testid="mqd-phase">Collection (return)</p>
+                  </div>
+                )}
                 <FormField control={form.control} name="bookingId" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Booking*</FormLabel>
@@ -488,9 +552,10 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
             <Card className="p-4 bg-amber-50 dark:bg-amber-950/20 border-amber-200">
               <div className="flex items-center gap-2 mb-3">
                 <Camera className="h-5 w-5 text-amber-700" />
-                <div>
-                  <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-100">
+                <div className="flex-1">
+                  <h3 className="flex items-center text-sm font-semibold text-amber-900 dark:text-amber-100">
                     On Hire Photos (delivery), 10 Photos (REF-15)
+                    <PhotoCount count={onHireCount} total={PHOTO_KEYS.length} />
                   </h3>
                   <p className="text-xs text-amber-700 dark:text-amber-300">
                     PNG or JPEG. After saving On Hire, photos can only be viewed (tap View photo), not changed.
@@ -615,10 +680,13 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
               <Card className="p-4 bg-rose-50 dark:bg-rose-950/20 border-rose-200" data-testid="mqd-offhire">
                 <div className="flex items-center gap-2 mb-3">
                   <Camera className="h-5 w-5 text-rose-700" />
-                  <div>
-                    <h3 className="text-sm font-semibold text-rose-900 dark:text-rose-100">Off Hire Photos (return), 10 Photos</h3>
+                  <div className="flex-1">
+                    <h3 className="flex items-center text-sm font-semibold text-rose-900 dark:text-rose-100">
+                      Off Hire Photos (return), 10 Photos
+                      <PhotoCount count={offHireCount} total={OFF_PHOTO_KEYS.length} />
+                    </h3>
                     <p className="text-xs text-rose-700 dark:text-rose-300">
-                      Upload the return images, Save, then Complete MQD. Stored images are view-only.
+                      Upload the return photos and fill in the Off Hire details, Save, then Complete MQD. Stored photos are view-only.
                     </p>
                   </div>
                 </div>
@@ -630,11 +698,53 @@ export function MQDDialog({ open, onClose, record, onSaved }: MQDDialogProps) {
                     />
                   ))}
                 </div>
+                <fieldset disabled={locked} className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-rose-200 bg-white p-3 dark:bg-background" data-testid="mqd-offhire-details">
+                  <p className="col-span-2 text-xs font-bold uppercase tracking-wide text-rose-700">Off Hire (Return) acknowledgement</p>
+                  <FormField control={form.control} name="offHireJA" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">JA Representative*</FormLabel>
+                      <FormControl><Input placeholder="JA rep name" {...field} value={field.value ?? ''} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={form.control} name="offHireHirer" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Hirer Representative*</FormLabel>
+                      <FormControl><Input placeholder="Customer rep name" {...field} value={field.value ?? ''} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={form.control} name="offHireDate" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Off Hire Date*</FormLabel>
+                      <FormControl><Input type="date" {...field} value={field.value ?? ''} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={form.control} name="offHireHirerSign" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Hirer Signature (Off Hire)*</FormLabel>
+                      <div className="flex h-9 items-center gap-2">
+                        <input
+                          type="checkbox" id="off-hire-sign" className="h-4 w-4"
+                          checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)}
+                        />
+                        <label htmlFor="off-hire-sign" className="text-xs cursor-pointer">I confirm machine condition at return</label>
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                </fieldset>
               </Card>
             )}
 
             {error != null && (
-              <ApiErrorNotice error={error} onReload={record ? () => void reload() : undefined} reloading={reloading} />
+              <div className="space-y-2">
+                <ApiErrorNotice error={error} onReload={record ? () => void reload() : undefined} reloading={reloading} />
+                {existingId && onOpenExisting && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => onOpenExisting(existingId)}>Open the existing MQD</Button>
+                )}
+              </div>
             )}
             <DialogFooter>
               {locked ? (

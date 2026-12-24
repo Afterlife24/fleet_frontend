@@ -13,9 +13,11 @@ export interface MachineCreate {
   lastInspectionOn?: string | null; nextInspectionOn?: string | null; nextPhiOn?: string | null;
   nextMandatoryOn?: string | null; tpcExpiresOn?: string | null; tpcSupplier?: string | null;
   customAttributes?: Record<string, unknown>;
+  /** TPC certificate saved as the fleet's first Third Party License, in the same transaction (create only). */
+  tpcCertificate?: { tpcId: string; expiresOn: string; fileId: string };
 }
 /** `active` is changed only by `archive`, not by PATCH. */
-export type MachineUpdate = Partial<MachineCreate>;
+export type MachineUpdate = Partial<Omit<MachineCreate, 'tpcCertificate'>>;
 export interface MachineFilters {
   branchId?: string; status?: OperationalStatus; readiness?: ReadinessStatus; modelId?: string; active?: boolean; q?: string;
 }

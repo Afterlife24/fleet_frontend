@@ -36,6 +36,7 @@ const AppsPage = lazy(() => import('@/features/apps/AppsPage').then(m => ({ defa
 const SixSigmaPage = lazy(() => import('@/features/sixsigma/SixSigmaPage').then(m => ({ default: m.SixSigmaPage })));
 const StatisticsPage = lazy(() => import('@/features/statistics/StatisticsPage').then(m => ({ default: m.StatisticsPage })));
 const BranchesPage = lazy(() => import('@/features/branches/BranchesPage').then(m => ({ default: m.BranchesPage })));
+const ModelsPage = lazy(() => import('@/features/models/ModelsPage').then(m => ({ default: m.ModelsPage })));
 const DocumentAppPage = lazy(() => import('@/features/documents/DocumentAppPage').then(m => ({ default: m.DocumentAppPage })));
 const DeliveryNotePage = lazy(() => import('@/features/documents/DeliveryNotePage').then(m => ({ default: m.DeliveryNotePage })));
 const LpoPage = lazy(() => import('@/features/documents/LpoPage').then(m => ({ default: m.LpoPage })));
@@ -43,7 +44,6 @@ const NotFoundPage = lazy(() => import('@/features/common/NotFoundPage').then(m 
 const CustomerANIPage = lazy(() => import('@/features/customerani/CustomerANIPage').then(m => ({ default: m.CustomerANIPage })));
 const CrmPage = lazy(() => import('@/features/crm/CrmPage').then(m => ({ default: m.CrmPage })));
 const CollectionNoteRoute = lazy(() => import('@/app/collectionRoutes').then(m => ({ default: m.CollectionNoteRoute })));
-const LicensesPage = lazy(() => import('@/features/licenses/LicensesPage').then(m => ({ default: m.LicensesPage })));
 const ThirdPartyServicesPage = lazy(() => import('@/features/thirdparty/ThirdPartyServicesPage').then(m => ({ default: m.ThirdPartyServicesPage })));
 const InvoicePage = lazy(() => import('@/features/documents/InvoicePage').then(m => ({ default: m.InvoicePage })));
 const HireAgreementPage = lazy(() => import('@/features/documents/HireAgreementPage').then(m => ({ default: m.HireAgreementPage })));
@@ -157,11 +157,13 @@ export function AppRouter() {
           <Route path="/six-sigma" element={<AppGuard><Suspense fallback={<LoadingState />}><SixSigmaPage /></Suspense></AppGuard>} />
           <Route path="/statistics" element={<AppGuard><Suspense fallback={<LoadingState />}><StatisticsPage /></Suspense></AppGuard>} />
           <Route path="/branches" element={<AppGuard><Suspense fallback={<LoadingState />}><BranchesPage /></Suspense></AppGuard>} />
+          <Route path="/models" element={<AppGuard><Suspense fallback={<LoadingState />}><ModelsPage /></Suspense></AppGuard>} />
           <Route path="/docs/quotation" element={<AppGuard><Suspense fallback={<LoadingState />}><HireAgreementPage /></Suspense></AppGuard>} />
           <Route path="/docs/lpo" element={<AppGuard><Suspense fallback={<LoadingState />}><LpoPage /></Suspense></AppGuard>} />
           <Route path="/docs/delivery-note" element={<AppGuard><Suspense fallback={<LoadingState />}><DeliveryNotePage /></Suspense></AppGuard>} />
           <Route path="/docs/collection-note" element={<AppGuard><Suspense fallback={<LoadingState />}><CollectionNoteRoute /></Suspense></AppGuard>} />
-          <Route path="/docs/third-party-licenses" element={<AppGuard><Suspense fallback={<LoadingState />}><LicensesPage /></Suspense></AppGuard>} />
+          {/* Old Third Party Licenses links: certificates now live on the Fleet screen. */}
+          <Route path="/docs/third-party-licenses" element={<Navigate to="/fleet" replace />} />
         {/* Third-party service reports: no sidebar item any more, reached from Collection Notes. */}
         <Route path="/docs/third-party-services" element={<AppGuard><Suspense fallback={<LoadingState />}><ThirdPartyServicesPage /></Suspense></AppGuard>} />
           <Route path="/docs/invoice" element={<AppGuard><Suspense fallback={<LoadingState />}><InvoicePage /></Suspense></AppGuard>} />

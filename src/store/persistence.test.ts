@@ -48,7 +48,7 @@ const worldArb: fc.Arbitrary<World> = fc
       quotations: fc.tuple(...Array.from({ length: nq }, (_, i) =>
         fc.record({ orgId: orgArb, phase: phaseArb, name: textArb }).map(
           (r): Quotation => ({
-            id: `q${i}`, orgId: r.orgId, number: `QT-${i}`, opportunity: r.name, hireAgreementNo: '',
+            id: `q${i}`, orgId: r.orgId, number: `QT-${i}`, hireAgreementNo: '',
             customerId: 'CUS-1', customerName: r.name, amount: 1, currency: 'AED', phase: r.phase,
             createdAt: '2025-01-01T00:00:00.000Z', updatedAt: '2025-01-01T00:00:00.000Z',
             history: [{ id: `h${i}`, timestamp: '2025-01-01T00:00:00.000Z', user: 'u', fromPhase: null, toPhase: r.phase }],

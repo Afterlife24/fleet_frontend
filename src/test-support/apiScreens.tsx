@@ -47,13 +47,13 @@ const TS = '2026-01-01T00:00:00.000Z';
 
 export const customerDto = (over: Partial<CustomerDto> = {}): CustomerDto => ({
   id: 'c-1', customerCode: 'CUST-000125', fleetLogCode: null, name: 'ABC Company LLC', taxRegistrationNo: '100000000000001',
-  attn: 'Mr. A', email: 'a@abc.test', phone: '+971500000000', address: 'Dubai', billingAddress: null, creditLimit: '50000.00',
+  attn: 'Mr. A', email: 'a@abc.test', companyEmail: 'info@abc.test', phone: '+971500000000', address: 'Dubai', billingAddress: null, creditLimit: '50000.00',
   creditHold: false, status: 'ACTIVE', branchId: null, aniRavaliActive: false, crmHaReference: null, notes: null,
   customAttributes: {}, createdAt: TS, updatedAt: TS, rowVersion: 3, ...over,
 });
 
 export const quotationDto = (id: string, phase: QuotationPhase, over: Partial<QuotationDto> = {}): QuotationDto => ({
-  id, branchId: null, customerId: 'c-1', quotationNo: `QT-2026-${id}`, opportunity: `Opp ${id}`, email: null,
+  id, branchId: null, customerId: 'c-1', quotationNo: `QT-2026-${id}`, email: null,
   crmHaReference: null, amount: '1000.00', currencyCode: 'AED', phase, salesUserId: null, validUntil: null,
   lostReason: null, lostAt: null, lostBy: null, wonAt: null, notes: null, customAttributes: {}, createdAt: TS, updatedAt: TS,
   probability: null, priority: 0, contactName: null, contactPhone: null, expectedClosing: null, source: null, referredBy: null,
@@ -77,7 +77,7 @@ export const agreementDto = (id: string, quotationId: string, over: Partial<Hire
 
 export const lpoDto = (id: string, quotationId: string, over: Partial<CustomerLpoDto> = {}): CustomerLpoDto => ({
   id, quotationId, hireAgreementId: null, customerId: 'c-1', lpoNo: `LPO-${id}`, receivedOn: '2026-01-05', validUntil: null,
-  amount: '900.00', currencyCode: 'AED', fileId: null, notes: null, createdAt: TS, updatedAt: TS, rowVersion: 1, ...over,
+  amount: '900.00', currencyCode: 'AED', fileId: null, fileName: null, fileContentType: null, notes: null, createdAt: TS, updatedAt: TS, rowVersion: 1, ...over,
 });
 
 export const branchDto = (id: string, name: string): BranchDto => ({

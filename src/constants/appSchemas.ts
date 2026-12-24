@@ -49,7 +49,7 @@ export const DEFAULT_SCHEMAS: Record<string, FieldDef[]> = {
     { key: 'lostReason', label: 'Lost reason', type: 'select', system: true, order: 4, inTable: false,
       options: ['Price too high', 'Competitor chosen', 'Project cancelled', 'No response', 'Other'] },
     { key: 'salesRep', label: 'Sales Rep', type: 'text', system: true, order: 5, inTable: true },
-    { key: 'validUntil', label: 'Valid until', type: 'date', system: true, order: 6, inTable: false },
+    { key: 'validUntil', label: 'Quotation expiry date', type: 'date', system: true, order: 6, inTable: false },
     { key: 'notes', label: 'Notes', type: 'text', system: true, order: 7, inTable: false },
   ],
 };

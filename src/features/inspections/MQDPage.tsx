@@ -176,7 +176,7 @@ function MqdReports() {
     <div className="space-y-5">
       <PageHeader
         title="Machine Quality Document"
-        description="Condition records at delivery (hire) and return (collection)"
+        description="Machine condition at delivery (On Hire) and return (Off Hire). A new MQD starts at On Hire."
         actions={
           <Button size="sm" onClick={() => { setEditing(undefined); setDialogOpen(true); }}>
             <Plus className="mr-1.5 h-4 w-4" /> New MQD
@@ -203,7 +203,14 @@ function MqdReports() {
         pageSize={12}
         emptyMessage="No MQD reports yet."
       />
-      <MQDDialog open={dialogOpen} onClose={closeDialog} record={editing} />
+      <MQDDialog
+        open={dialogOpen} onClose={closeDialog} record={editing}
+        onOpenExisting={(id) => {
+          const existing = records.find((r) => r.id === id);
+          if (existing) setEditing(existing);
+          else toastError('The existing MQD is not in your list (another branch or salesperson)');
+        }}
+      />
     </div>
   );
 }

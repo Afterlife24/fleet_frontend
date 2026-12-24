@@ -30,7 +30,6 @@ const quotationArb = (phase: fc.Arbitrary<QuotationPhase>): fc.Arbitrary<Quotati
       updatedAt: isoArb,
       orgId: str,
       number: str,
-      opportunity: str,
       hireAgreementNo: str,
       email: str,
       customerId: str,
@@ -48,7 +47,7 @@ const quotationArb = (phase: fc.Arbitrary<QuotationPhase>): fc.Arbitrary<Quotati
     },
     {
       requiredKeys: [
-        'id', 'createdAt', 'updatedAt', 'orgId', 'number', 'opportunity', 'hireAgreementNo',
+        'id', 'createdAt', 'updatedAt', 'orgId', 'number', 'hireAgreementNo',
         'customerId', 'customerName', 'amount', 'currency', 'phase', 'history',
       ],
     },
@@ -139,7 +138,7 @@ describe('applyAutoWon', () => {
     expect(isAllowed('Awaiting', 'Won')).toBe(true);
     const q = {
       id: 'q1', createdAt: '2025-01-01T00:00:00.000Z', updatedAt: '2025-01-01T00:00:00.000Z', orgId: 'o', number: 'QT-1',
-      opportunity: 'x', hireAgreementNo: '', customerId: 'c', customerName: 'C', amount: 1, currency: 'AED',
+      hireAgreementNo: '', customerId: 'c', customerName: 'C', amount: 1, currency: 'AED',
       phase: 'Awaiting', history: [],
     } as Quotation;
     const r = applyTransition(q, 'Won', 'user', '2025-01-02T00:00:00.000Z');

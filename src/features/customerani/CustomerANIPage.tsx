@@ -16,6 +16,10 @@ import { formatCurrency } from '@/utils/format';
 import { cn } from '@/lib/utils';
 import { CustomerANIFormDialog } from './CustomerANIFormDialog';
 import { CustomerLinksSection } from './CustomerLinksSection';
+import { customersCsv, customersPdf, exportFileName } from './customerExport';
+import { downloadBlob } from '@/services/collectionPdf';
+import { useAuthStore } from '@/store/authStore';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
   Plus, Users2, Download, Filter, WifiHigh, Building2, CreditCard,
 } from 'lucide-react';
@@ -42,6 +46,8 @@ function CustomersScreen() {
   const [selected, setSelected] = useState<CustomerANI | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<CustomerANI | undefined>(undefined);
+  const [exporting, setExporting] = useState(false);
+  const companyName = useAuthStore((s) => s.user?.orgName) ?? 'Company';
 
   const data = useMemo(
     () =>
@@ -72,11 +78,7 @@ function CustomersScreen() {
   // ── Simplified 6-column table ─────────────────────────────────────────────
   const columns: Column<CustomerANI>[] = [
     {
-      key: 'customerId', header: 'Customer ID', sortable: true,
-      render: (r) => <span className="font-mono text-xs font-semibold text-foreground">{r.customerId}</span>,
-    },
-    {
-      key: 'customerName', header: 'Customer Name', sortable: true,
+      key: 'customerName', header: 'Company', sortable: true,
       render: (r) => <span className="font-medium text-foreground">{r.customerName}</span>,
     },
     {
@@ -84,8 +86,8 @@ function CustomersScreen() {
       render: (r) => <span className="font-mono text-xs text-foreground">{r.trn}</span>,
     },
     {
-      key: 'attn', header: 'ATTN',
-      render: (r) => <span className="text-sm text-muted-foreground">{r.attn ?? '—'}</span>,
+      key: 'attn', header: 'Contact person',
+      render: (r) => <span className="text-sm text-muted-foreground">{r.attn || '—'}</span>,
     },
     {
       key: 'address', header: 'Address',
@@ -96,10 +98,35 @@ function CustomersScreen() {
       ),
     },
     {
-      key: 'contactNumber', header: 'Contact',
+      key: 'contactNumber', header: 'Contact phone',
       render: (r) => <span className="text-xs tabular-nums">{r.contactNumber}</span>,
     },
+    {
+      key: 'companyEmail', header: 'Company email',
+      render: (r) => <span className="text-xs text-muted-foreground">{r.companyEmail || '—'}</span>,
+    },
+    {
+      key: 'email', header: 'Contact email',
+      render: (r) => <span className="text-xs text-muted-foreground">{r.email || '—'}</span>,
+    },
   ];
+
+  // Export the customers in the current status filter, in the order shown.
+  const exportCsv = () => {
+    downloadBlob(new Blob([customersCsv(data)], { type: 'text/csv;charset=utf-8' }), exportFileName('csv'));
+    toastSuccess(`Exported ${data.length} customer${data.length === 1 ? '' : 's'} to CSV`);
+  };
+  const exportPdf = async () => {
+    setExporting(true);
+    try {
+      downloadBlob(await customersPdf(data, { companyName }), exportFileName('pdf'));
+      toastSuccess(`Exported ${data.length} customer${data.length === 1 ? '' : 's'} to PDF`);
+    } catch {
+      toastError('Could not create the PDF. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const toggleANI = (record: CustomerANI) => {
     updateMutation.mutate(
@@ -125,9 +152,17 @@ function CustomersScreen() {
         description="Manage customer master records — IDs, TRN, ATTL and contact details"
         actions={
           <>
-            <Button variant="outline" size="sm">
-              <Download className="mr-1.5 h-4 w-4" /> Export
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" disabled={isLoading || exporting}>
+                  <Download className="mr-1.5 h-4 w-4" /> {exporting ? 'Exporting…' : 'Export'}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => exportCsv()}>CSV (Excel)</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void exportPdf()}>PDF</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button size="sm" onClick={() => { setEditTarget(undefined); setFormOpen(true); }}>
               <Plus className="mr-1.5 h-4 w-4" /> New Customer
             </Button>
@@ -172,8 +207,8 @@ function CustomersScreen() {
           data={data}
           searchable
           searchPlaceholder="Search customers…"
-          searchKeys={['customerName', 'customerId', 'trn', 'contactNumber', 'address', 'attn']}
-          initialSort={{ key: 'customerId', direction: 'asc' }}
+          searchKeys={['customerName', 'trn', 'contactNumber', 'address', 'attn', 'email', 'companyEmail']}
+          initialSort={{ key: 'customerName', direction: 'asc' }}
           onRowClick={setSelected}
           rowKey={(r) => r.id}
           pageSize={15}
@@ -210,7 +245,6 @@ function CustomersScreen() {
 
             <SectionTitle>Identity</SectionTitle>
             <InfoGrid>
-              <InfoRow label="Customer ID" value={selected.customerId} />
               <InfoRow label="Customer Name" value={selected.customerName} />
               <InfoRow label="Fleet Log ID" value={selected.fleetLogId} />
               <InfoRow label="Status" value={<StatusBadge status={selected.status} size="sm" />} />
@@ -226,8 +260,10 @@ function CustomersScreen() {
 
             <SectionTitle>Contact & Location</SectionTitle>
             <InfoGrid>
+              <InfoRow label="Company Email" value={selected.companyEmail ?? '—'} />
+              <InfoRow label="Contact Person" value={selected.attn ?? '—'} />
               <InfoRow label="Contact Number" value={selected.contactNumber} />
-              <InfoRow label="Email" value={selected.email ?? '—'} />
+              <InfoRow label="Contact Email" value={selected.email ?? '—'} />
               <InfoRow label="Address" value={selected.address} />
               <InfoRow label="Billing Address" value={selected.billingAddress ?? selected.address} />
             </InfoGrid>

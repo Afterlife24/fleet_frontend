@@ -43,7 +43,6 @@ function makeQuotation(phase: QuotationPhase): Quotation {
     id: QT_ID,
     orgId: JA_ORG_ID,
     number: 'QT-2025-9001',
-    opportunity: 'ABC - Boom Lift',
     hireAgreementNo: 'HA-9001',
     customerId: 'CUS-1',
     customerName: 'ABC Company',

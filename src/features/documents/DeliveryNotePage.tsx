@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Download, FileText, Plus, QrCode, Upload } from 'lucide-react';
+import { CheckCircle2, Download, FileText, PackageCheck, Plus, QrCode, Upload } from 'lucide-react';
 import { QrScanner } from '@/features/gate/QrScanner';
 import { DriverSelect } from '@/components/common/ValueSelect';
 import { PageHeader } from '@/components/common/PageHeader';
@@ -13,8 +13,11 @@ import { LoadingState } from '@/components/common/EmptyState';
 import { ApiErrorNotice, ApiSessionGate } from '@/components/common/ApiStatus';
 import {
   currentFile, downloadStoredFile, fetchDeliveryNote, useAttachSignedCopy, useBookings, useCreateDeliveryNote,
-  useConfirmDeliveryScan, useDeliverableQuotations, useDeliveryNoteDocument, useDeliveryNotes, useGenerateDeliveryNotePdf, useSubmission, useUpdateDeliveryNote,
+  useConfirmDeliveryScan, useDeliverableQuotations, useDeliveryNoteDocument, useDeliveryNotes, useGenerateDeliveryNotePdf, useMarkDelivered,
+  useSubmission, useUpdateDeliveryNote,
 } from '@/hooks/api/usePlannerApi';
+import { useCompanyProfile } from '@/hooks/useApiResources';
+import { dmy } from '@/services/deliveryNotePdf';
 import { downloadBlob } from '@/services/collectionPdf';
 import type { DeliveryNoteDto } from '@/services/api/documents';
 import type { Booking } from '@/types/booking';
@@ -35,19 +38,28 @@ function DeliveryNoteScreen() {
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
+  const [deliverTarget, setDeliverTarget] = useState<DeliveryNoteDto | null>(null);
 
   const columns: Column<DeliveryNoteDto>[] = [
     { key: 'number', header: 'DN No.', sortable: true, render: (r) => <span className="font-mono text-xs font-semibold">{r.number}</span> },
     { key: 'qtNumber', header: 'QT number', sortable: true, render: (r) => <span className="font-mono text-xs">{r.qtNumber ?? '—'}</span> },
     { key: 'bookingReference', header: 'Booking', sortable: true },
     { key: 'noteDate', header: 'Date', sortable: true },
+    { key: 'customerName', header: 'Customer', sortable: true },
     { key: 'deliveryAddress', header: 'Delivery address' },
     { key: 'driverName', header: 'Driver', render: (r) => <span>{r.driverName ?? '—'}</span> },
     {
       key: 'confirmedAt', header: 'Delivered',
       render: (r) => r.confirmedAt
-        ? <span className="text-xs text-emerald-700">Delivered · {r.confirmedAt.slice(0, 10)} · {r.confirmedByName ?? '—'}</span>
-        : <span className="text-muted-foreground">Pending</span>,
+        ? <span className="text-xs text-emerald-700">Delivered · {dmy(r.confirmedAt)} · {r.confirmedByName ?? '—'}</span>
+        : (
+          <Button
+            size="sm" variant="outline" className="h-7 px-2 text-xs"
+            onClick={(e) => { e.stopPropagation(); setDeliverTarget(r); }}
+          >
+            <PackageCheck className="mr-1 h-3.5 w-3.5" />Mark as delivered
+          </Button>
+        ),
     },
   ];
 
@@ -55,7 +67,7 @@ function DeliveryNoteScreen() {
     <div className="space-y-5">
       <PageHeader
         title="Delivery Note"
-        description="Proof of delivery for a quotation: one delivery note per quotation. The Site Supervisor scans its QR to start the hire"
+        description="Proof of delivery for a quotation: one delivery note per quotation. Mark it delivered here, or the Site Supervisor scans its QR at the site"
         actions={
           <div className="flex gap-2">
             <Button size="sm" variant="outline" onClick={() => setScanOpen(true)}><QrCode className="mr-1.5 h-4 w-4" />Scan to confirm</Button>
@@ -71,7 +83,7 @@ function DeliveryNoteScreen() {
           data={notes.data}
           searchable
           searchPlaceholder="Search delivery notes..."
-          searchKeys={['number', 'qtNumber', 'bookingReference', 'driverName', 'deliveryAddress']}
+          searchKeys={['number', 'qtNumber', 'customerName', 'bookingReference', 'driverName', 'deliveryAddress']}
           onRowClick={(r) => setSelectedId(r.id)}
           rowKey={(r) => r.id}
           pageSize={10}
@@ -83,13 +95,70 @@ function DeliveryNoteScreen() {
         onClose={() => setCreateOpen(false)}
         onCreated={(id) => { setCreateOpen(false); setSelectedId(id); }}
       />
-      {selectedId && <DetailDialog id={selectedId} onClose={() => setSelectedId(null)} />}
+      {selectedId && <DetailDialog id={selectedId} onClose={() => setSelectedId(null)} onMarkDelivered={setDeliverTarget} />}
       <ScanConfirmDialog open={scanOpen} onClose={() => setScanOpen(false)} />
+      <MarkDeliveredDialog note={deliverTarget} onClose={() => setDeliverTarget(null)} />
     </div>
   );
 }
 
 const formatStamp = (iso: string): string => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+/** Today in the user's time zone as YYYY-MM-DD. */
+const todayIso = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/**
+ * Confirmation before "Mark as delivered": names the company and the date being recorded. Confirm marks the note
+ * Delivered in the database (now, by this user), puts the fleet On Hire and the quotation Won; Cancel changes nothing.
+ */
+export function MarkDeliveredDialog({ note, onClose }: { note: DeliveryNoteDto | null; onClose: () => void }) {
+  const mark = useMarkDelivered();
+  const [error, setError] = useState<unknown>(null);
+  useEffect(() => { setError(null); mark.reset(); }, [note?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!note) return null;
+  const today = todayIso();
+  const confirm = async () => {
+    setError(null);
+    try {
+      const dn = await mark.mutateAsync({ id: note.id, rowVersion: note.rowVersion });
+      toastSuccess(`Delivery note ${dn.number} marked as delivered`);
+      onClose();
+    } catch (err) {
+      setError(err);
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o && !mark.isPending) onClose(); }}>
+      <DialogContent className="max-w-md" data-testid="mark-delivered-dialog">
+        <DialogHeader>
+          <DialogTitle>Mark as delivered?</DialogTitle>
+          <DialogDescription>Please check the company and the date before you confirm.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2 text-sm">
+          <p data-testid="mark-delivered-message">
+            To <span className="font-semibold">{note.customerName}</span>, on <span className="font-semibold">{dmy(today)}</span>,
+            we are marking delivery note <span className="font-semibold">{note.number}</span> as delivered.
+          </p>
+          <p className="text-muted-foreground">
+            Fleet {note.fleetNo} goes On Hire{note.qtNumber ? ` and quotation ${note.qtNumber} is Won` : ''}. This cannot be undone here.
+          </p>
+          {note.noteDate !== today && (
+            <p className="text-amber-700" data-testid="mark-delivered-date-note">The delivery date on the note is {dmy(note.noteDate)}.</p>
+          )}
+          {error != null && <ApiErrorNotice error={error} />}
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="outline" disabled={mark.isPending} onClick={onClose}>Cancel</Button>
+          <Button type="button" disabled={mark.isPending} onClick={() => void confirm()}>
+            {mark.isPending ? 'Marking...' : 'Confirm'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
 
 /**
  * Site Supervisor at the customer site: scans the QR on the printed Delivery Note (or pastes its text).
@@ -174,14 +243,15 @@ function CreateDialog({ open, onClose, onCreated }: {
   }, [open]);
   const options = quotations.data ?? [];
   const selected = options.find((q) => q.quotationId === quotationId);
+  const phaseLabel = (p: string) => (p === 'WON' ? 'Won' : p === 'TENDER' ? 'Tender' : 'Awaiting');
   // The delivery date is the hire start date of the quotation; the server refuses any other date.
   const pick = (id: string) => {
     setQuotationId(id);
-    const q = options.find((x) => x.quotationId === id);
-    setNoteDate(q?.hireStartDate ?? '');
+    const q = options.find((x) => x.quotationId === id && x.available);
+    if (!q) { setQuotationId(''); setNoteDate(''); setAddress(''); return; }
+    setNoteDate(q.hireStartDate ?? '');
     setAddress(q?.deliveryAddress ?? '');
   };
-  const dmy = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(0, 4)}`;
   const save = async () => {
     setError(null);
     try {
@@ -193,7 +263,9 @@ function CreateDialog({ open, onClose, onCreated }: {
         submissionId: submission.id(),
       });
       submission.renew();
-      toastSuccess(`Delivery note ${dn.number} created`);
+      toastSuccess(selected && selected.phase !== 'WON'
+        ? `Delivery note ${dn.number} created; quotation ${selected.quotationNo} is now Won`
+        : `Delivery note ${dn.number} created`);
       onCreated(dn.id);
     } catch (err) {
       setError(err); // entered values are kept
@@ -204,7 +276,7 @@ function CreateDialog({ open, onClose, onCreated }: {
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>New Delivery Note</DialogTitle>
-          <DialogDescription>Choose an Awaiting or Won quotation that has no delivery note yet.</DialogDescription>
+          <DialogDescription>Choose a quotation (any stage except Lost). Creating the delivery note marks the quotation as Won.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           {error != null && <ApiErrorNotice error={error} />}
@@ -213,21 +285,28 @@ function CreateDialog({ open, onClose, onCreated }: {
             <select id="dn-quotation" className={selectClass} value={quotationId} onChange={(e) => pick(e.target.value)}>
               <option value="">Select a quotation</option>
               {options.map((q) => (
-                <option key={q.quotationId} value={q.quotationId}>
-                  {q.quotationNo} &middot; {q.customerName} &middot; {q.fleetNo} &middot; {q.phase === 'WON' ? 'Won' : 'Awaiting'}
+                <option key={q.quotationId} value={q.quotationId} disabled={!q.available}>
+                  {q.quotationNo} &middot; {q.customerName}{q.fleetNo ? ` \u00B7 ${q.fleetNo}` : ''} &middot; {phaseLabel(q.phase)}
+                  {!q.available && q.reason ? ` (${q.reason})` : ''}
                 </option>
               ))}
             </select>
             {quotations.isLoading && <p className="text-xs text-muted-foreground">Loading quotations...</p>}
             {quotations.data && options.length === 0 && (
+              <p className="text-xs text-muted-foreground">No quotations yet. Create one in CRM.</p>
+            )}
+            {quotations.data && options.length > 0 && !options.some((q) => q.available) && (
               <p className="text-xs text-muted-foreground">No quotation is ready. A quotation needs a fleet and hire dates in its hire agreement.</p>
+            )}
+            {selected && selected.phase !== 'WON' && (
+              <p className="text-xs text-amber-700" data-testid="dn-will-win">Quotation {selected.quotationNo} will be marked as Won.</p>
             )}
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <label htmlFor="dn-date" className="text-xs font-medium text-muted-foreground">Delivery date</label>
               <Input id="dn-date" type="date" value={noteDate} onChange={(e) => setNoteDate(e.target.value)} />
-              {selected && <p className="text-xs text-muted-foreground">Must be the hire start date ({dmy(selected.hireStartDate)}).</p>}
+              {selected?.hireStartDate && <p className="text-xs text-muted-foreground">Must be the hire start date ({dmy(selected.hireStartDate)}).</p>}
             </div>
             <div className="space-y-1">
               <label htmlFor="dn-driver" className="text-xs font-medium text-muted-foreground">Driver</label>
@@ -252,7 +331,7 @@ function CreateDialog({ open, onClose, onCreated }: {
       </DialogContent>
     </Dialog>
   );
-}function DetailDialog({ id, onClose }: { id: string; onClose: () => void }) {
+}function DetailDialog({ id, onClose, onMarkDelivered }: { id: string; onClose: () => void; onMarkDelivered: (dn: DeliveryNoteDto) => void }) {
   const notes = useDeliveryNotes();
   const bookings = useBookings();
   const dn = notes.data?.find((d) => d.id === id) ?? null;
@@ -262,6 +341,7 @@ function CreateDialog({ open, onClose, onCreated }: {
   const generate = useGenerateDeliveryNotePdf();
   const attach = useAttachSignedCopy();
   const genSubmission = useSubmission();
+  const company = useCompanyProfile().data;
   const attachSubmission = useSubmission();
 
   const [receivedByName, setReceivedByName] = useState('');
@@ -327,7 +407,7 @@ function CreateDialog({ open, onClose, onCreated }: {
     const saved = await save(); // the PDF shows what is on screen, so save first
     if (!saved) return;
     try {
-      await generate.mutateAsync({ dn: saved, booking, submissionId: genSubmission.id() });
+      await generate.mutateAsync({ dn: saved, company, submissionId: genSubmission.id() });
       genSubmission.renew();
       toastSuccess('PDF generated and stored');
     } catch (err) {
@@ -373,10 +453,21 @@ function CreateDialog({ open, onClose, onCreated }: {
           </DialogDescription>
         </DialogHeader>
         {dn && (
-          <div className="text-sm" data-testid="dn-confirmation">
+          <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="dn-confirmation">
             {dn.confirmedAt
-              ? <span className="text-emerald-700">Delivered {formatStamp(dn.confirmedAt)} by {dn.confirmedByName ?? '—'} (QR scan)</span>
-              : <span className="text-muted-foreground">Pending. The Site Supervisor scans the QR on the PDF to confirm the delivery and start the hire.</span>}
+              ? (
+                <span className="text-emerald-700">
+                  Delivered {formatStamp(dn.confirmedAt)} by {dn.confirmedByName ?? '—'} ({dn.confirmationMethod === 'MANUAL' ? 'marked as delivered' : 'QR scan'})
+                </span>
+              )
+              : (
+                <>
+                  <span className="text-muted-foreground">Pending. Mark it delivered here, or the Site Supervisor scans the QR on the PDF.</span>
+                  <Button type="button" size="sm" className="ml-auto" onClick={() => onMarkDelivered(dn)}>
+                    <PackageCheck className="mr-1 h-4 w-4" />Mark as delivered
+                  </Button>
+                </>
+              )}
           </div>
         )}
         {error != null && <ApiErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}

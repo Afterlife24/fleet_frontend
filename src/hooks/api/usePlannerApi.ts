@@ -3,7 +3,7 @@
 // (`useRetainedMirrorSync`). Mutations send the row version as `If-Match` and one Idempotency-Key per submission.
 // There is no mock fallback: a failed read is an error.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CustomerDto, FileMimeType, HireAgreementDto } from '@/types/api';
+import type { CompanyDto, CustomerDto, FileMimeType, HireAgreementDto } from '@/types/api';
 import { useApiReady, useSubmission } from '@/hooks/useApiResources';
 import { queryKeys as legacyKeys } from '@/hooks/useQueries';
 import {
@@ -200,6 +200,15 @@ export function useConfirmDeliveryScan() {
   });
 }
 
+/** Marks a delivery note Delivered from the screen (after the confirmation popup). */
+export function useMarkDelivered() {
+  const invalidate = useInvalidateDn();
+  return useMutation({
+    mutationFn: ({ id, rowVersion }: { id: string; rowVersion: number }) => deliveryNotesApi.markDelivered(id, rowVersion),
+    onSuccess: invalidate,
+  });
+}
+
 /** Reads the latest delivery note (used by the conflict "Reload latest" action). */
 export function fetchDeliveryNote(id: string): Promise<DeliveryNoteDto> {
   return deliveryNotesApi.get(id);
@@ -235,8 +244,8 @@ export function useGenerateDeliveryNotePdf() {
   const qc = useQueryClient();
   const scope = useQueryScope();
   return useMutation({
-    mutationFn: async ({ dn, booking, submissionId }: { dn: DeliveryNoteDto; booking: Booking | undefined; submissionId: string }) => {
-      const snapshot = deliveryNoteSnapshot(dn, booking);
+    mutationFn: async ({ dn, company, submissionId }: { dn: DeliveryNoteDto; company: CompanyDto | undefined; submissionId: string }) => {
+      const snapshot = deliveryNoteSnapshot(dn, company);
       const blob = await deliveryNotePdf(snapshot);
       const uploaded = await filesApi.upload(blob, `${dn.number}.pdf`, 'application/pdf');
       await waitForCleanFile(uploaded.id);

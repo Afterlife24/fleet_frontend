@@ -26,6 +26,8 @@ export interface CompanyDto {
   tradeLicense: string | null;
   taxRegistrationNo: string | null;
   address: string;
+  city: string | null;
+  countryCode: string | null;
   phone: string | null;
   email: string | null;
   timezone: string;
@@ -33,12 +35,18 @@ export interface CompanyDto {
   vatRate: number;
   status: string;
   gatingRules: GatingRules;
+  /** True when every field printed on quotations / hire agreements as the lessor is filled in. */
+  profileComplete: boolean;
+  missingProfileFields: CompanyProfileField[];
   updatedAt: string;
   rowVersion: number;
 }
 
+export type CompanyProfileField =
+  | 'name' | 'tradeLicense' | 'taxRegistrationNo' | 'address' | 'city' | 'countryCode' | 'phone' | 'email';
+
 export type CompanyPatch = Partial<
-  Pick<CompanyDto, 'name' | 'tradeLicense' | 'taxRegistrationNo' | 'address' | 'phone' | 'email' | 'timezone' | 'currencyCode' | 'vatRate'>
+  Pick<CompanyDto, 'name' | 'tradeLicense' | 'taxRegistrationNo' | 'address' | 'city' | 'countryCode' | 'phone' | 'email' | 'timezone' | 'currencyCode' | 'vatRate'>
 > & { gatingRules?: GatingRules };
 
 export interface BranchDto {

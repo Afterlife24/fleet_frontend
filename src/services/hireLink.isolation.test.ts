@@ -50,7 +50,6 @@ function makeQuotation(i: number, orgId: string, phase: QuotationPhase, company:
     id: `q-${i}`,
     orgId,
     number: `QT-2025-${String(i).padStart(4, '0')}`,
-    opportunity: `Opp ${i}`,
     hireAgreementNo: no,
     customerId: `c-${i}`,
     customerName: company,

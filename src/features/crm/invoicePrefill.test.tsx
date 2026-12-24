@@ -12,7 +12,7 @@ const ORG = 'org-test';
 
 function quotation(over: Partial<Quotation> = {}): Quotation {
   return {
-    id: 'q-1', orgId: ORG, number: 'QT-2026-0001', opportunity: 'ABC - Boom Lift Hire',
+    id: 'q-1', orgId: ORG, number: 'QT-2026-0001',
     hireAgreementNo: 'HA-2026-00001', customerId: 'c-1', customerName: 'ABC Company',
     amount: 5000, currency: 'AED', phase: 'Won', history: [],
     createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',

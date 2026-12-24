@@ -29,6 +29,11 @@ import { MachineQrPanel } from '@/features/fleet/MachineQrPanel';
 import { MachineApiFormDialog } from '@/features/fleet/MachineApiFormDialog';
 import { MachineModelsDialog } from '@/features/fleet/MachineModelsDialog';
 import { MachineDocumentsSection } from '@/features/fleet/MachineDocumentsSection';
+import { CertificateDownloadButton, MachineTpcCertificatesSection } from '@/features/fleet/TpcCertificates';
+import { fleetCsv, fleetFileName, fleetPdf } from '@/features/fleet/fleetExport';
+import { useLatestLicenseByMachine } from '@/hooks/api/useLicensesApi';
+import { downloadBlob } from '@/services/collectionPdf';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { OPERATIONAL_STATUSES } from '@/types/api';
 import { InitiateDialog } from '@/features/collection/InitiateDialog';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
@@ -85,6 +90,9 @@ function FleetScreen() {
   const orgId = authUser?.orgId ?? JA_ORG_ID;
   const collectionActive = useOrgStore((s) => s.isAppActive(orgId, 'collection_note'));
   const lastHandledQuery = useRef<string | null>(null);
+  const certificates = useLatestLicenseByMachine();
+  const [exporting, setExporting] = useState(false);
+  const companyName = authUser?.orgName ?? 'Company';
 
   // Deep links: ?fleet= / ?id= / ?qr= open the machine detail (or toast the error code).
   const fleetParam = searchParams.get('fleet') ?? undefined;
@@ -192,6 +200,40 @@ function FleetScreen() {
         : <span className="text-muted-foreground">—</span>,
     });
   }
+  // TPC certificate: download the fleet's current certificate (its latest uploaded license).
+  columns.push({
+    key: 'tpcCertificate',
+    header: 'TPC certificate',
+    render: (m: Machine) => {
+      const l = certificates.byMachine.get(m.id);
+      if (!l) return <span className="text-muted-foreground">{certificates.isLoading ? '…' : '—'}</span>;
+      return (
+        <div className="flex items-center gap-2">
+          <CertificateDownloadButton license={l} fleetNo={m.fleetNo ?? m.assetNumber} compact />
+          <span className="font-mono text-xs text-muted-foreground">{l.tpcId}</span>
+        </div>
+      );
+    },
+  });
+
+  // Export the machines in the current filters, in list order. The TPC ID is the current certificate's.
+  const certificateOf = (id: string) => certificates.byMachine.get(id);
+  const noun = (n: number) => `${n} machine${n === 1 ? '' : 's'}`;
+  const exportCsv = () => {
+    downloadBlob(new Blob([fleetCsv(data, certificateOf)], { type: 'text/csv;charset=utf-8' }), fleetFileName('csv'));
+    toastSuccess(`Exported ${noun(data.length)} to CSV`);
+  };
+  const exportPdf = async () => {
+    setExporting(true);
+    try {
+      downloadBlob(await fleetPdf(data, certificateOf, { companyName }), fleetFileName('pdf'));
+      toastSuccess(`Exported ${noun(data.length)} to PDF`);
+    } catch {
+      toastError('Could not create the PDF. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   return (
     <div className="space-y-5">
@@ -206,7 +248,17 @@ function FleetScreen() {
               </Button>
             )}
             <Button variant="outline" size="sm" onClick={() => setModelsOpen(true)}>Models</Button>
-            <Button variant="outline" size="sm"><Download className="mr-1.5 h-4 w-4" /> Export</Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" disabled={isLoading || exporting}>
+                  <Download className="mr-1.5 h-4 w-4" /> {exporting ? 'Exporting…' : 'Export'}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => exportCsv()}>CSV (Excel)</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void exportPdf()}>PDF</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Button size="sm" onClick={() => { setEditingMachine(null); setMachineFormOpen(true); }}><Plus className="mr-1.5 h-4 w-4" /> Add Machine</Button>
           </>
         }
@@ -428,6 +480,8 @@ function MachineDetail({ machine }: { machine: Machine }) {
       )}
 
       <MachineStatusPanel machine={machine} />
+
+      <MachineTpcCertificatesSection machineId={machine.id} fleetNo={machine.fleetNo ?? machine.assetNumber} />
 
       <MachineDocumentsSection machineId={machine.id} />
 

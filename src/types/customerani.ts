@@ -18,8 +18,10 @@ export interface CustomerANI {
   /** Attention / Contact Person name */
   attn?: string;
   address: string;
-  /** Customer email */
+  /** Point-of-contact (POC) email */
   email?: string;
+  /** The company's own email */
+  companyEmail?: string;
   /** Billing address (may differ from main address) */
   billingAddress?: string;
   /** Agreed Total Trade Limit (credit ceiling) in AED */

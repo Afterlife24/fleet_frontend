@@ -4,7 +4,7 @@ import {
   FileText, AlertTriangle, ShieldCheck, PackageCheck, KanbanSquare,
   Map as MapIcon, Route as RouteIcon, TrendingUp,
   FileSignature, ShoppingCart, Send, Undo2, Receipt, FileSpreadsheet, BadgeDollarSign,
-  Users2, Handshake,
+  Users2, Handshake, Boxes,
 } from 'lucide-react';
 
 /**
@@ -112,6 +112,11 @@ export const APPS: AppDef[] = [
     icon: Building2, category: 'Operations', color: '#64748b',
     paths: ['/branches'], labels: ['Branches'],
   },
+  {
+    id: 'machine_models', name: 'Models', summary: 'Machine models (make, model, specs) used by the Fleet form',
+    icon: Boxes, category: 'Operations', color: '#0891b2', depends: ['fleet'],
+    paths: ['/models'], labels: ['Models'],
+  },
 
   // â”€â”€ Inspections apps (each standalone) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   {
@@ -156,12 +161,8 @@ export const APPS: AppDef[] = [
     icon: Undo2, category: 'Documents', color: '#f59e0b',
     paths: ['/docs/collection-note'], labels: ['Collection Notes'],
   },
-  // Was "Third-Party Services". The service reports page (/docs/third-party-services) is still reached from Collection Notes.
-  {
-    id: 'third_party_services', name: 'Third Party Licenses', summary: 'TPC certificates of the fleet',
-    icon: TruckIcon, category: 'Documents', color: '#ec4899',
-    paths: ['/docs/third-party-licenses'], labels: ['Third Party Licenses'],
-  },
+  // "Third Party Licenses" (app id third_party_services) was removed: TPC certificates are uploaded and downloaded on
+  // the Fleet screen. The service reports page (/docs/third-party-services) is still reached from Collection Notes.
   {
     id: 'invoice', name: 'Invoice', summary: 'Customer invoices',
     icon: Receipt, category: 'Documents', color: '#8b5cf6',

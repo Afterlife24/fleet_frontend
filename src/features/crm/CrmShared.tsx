@@ -10,13 +10,17 @@ import { formatCurrency, formatDateTime } from '@/utils/format';
 import { type PhaseHistoryEntry, type Quotation, type QuotationPhase } from '@/types/quotation';
 import type { CustomerRecord } from '@/types/customerani';
 import { ApiErrorNotice } from '@/components/common/ApiStatus';
+import { CompanyProfileWarning } from '@/components/common/CompanyProfileWarning';
 import { useInvoicesForQuotation } from '@/services/quotationInvoicing';
 import { panelState, statusOptions, validateReason } from './statusPanelCore';
 import { QUOTATION_SOURCES } from '@/types/api';
 import { useFleetMachines } from '@/hooks/useApiResources';
-import { crmDetailsOf, crmDetailsPatch, crmDetailsValid, EMPTY_CRM_DETAILS, type CrmDetailsValue } from './crmDetails';
+import {
+  crmDetailsOf, crmDetailsPatch, crmDetailsValid, EMPTY_CRM_DETAILS, pocErrors, pocFromCustomer, POC_LABELS, probabilityValid,
+  type CrmDetailsValue,
+} from './crmDetails';
 
-// ── CRM details (Odoo-style opportunity fields) ─────────────────────────────
+// ── POC details and sales details ───────────────────────────────────────────
 
 /** 0-3 stars; read only unless onChange is given. Clicking the current star clears it. */
 export function PriorityStars({ value, onChange }: { value: number; onChange?: (n: number) => void }) {
@@ -35,9 +39,33 @@ export function PriorityStars({ value, onChange }: { value: number; onChange?: (
   );
 }
 
-export function CrmDetailsFields({ value, onChange }: { value: CrmDetailsValue; onChange: (v: CrmDetailsValue) => void }) {
+/** POC contact name, phone and email (all required). */
+export function PocDetailsFields({ value, onChange, showErrors }: {
+  value: CrmDetailsValue; onChange: (v: CrmDetailsValue) => void;
+  /** Show "required" messages (after the user tried to save, or for a filled-in customer). */
+  showErrors: boolean;
+}) {
   const set = <K extends keyof CrmDetailsValue>(k: K, v: CrmDetailsValue[K]) => onChange({ ...value, [k]: v });
-  const probabilityBad = !crmDetailsValid(value);
+  const errors = pocErrors(value);
+  const field = (k: 'contactName' | 'contactPhone' | 'email', required: boolean, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
+    <Field label={POC_LABELS[k]} required={required}>
+      <Input aria-label={POC_LABELS[k]} value={value[k]} onChange={(e) => set(k, e.target.value)} {...props} />
+      {(showErrors || (k === 'email' && value.email.trim() !== '')) && errors[k] && <p className="mt-1 text-xs text-rose-600">{errors[k]}</p>}
+    </Field>
+  );
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {field('contactName', true, { maxLength: 200 })}
+      {field('contactPhone', true, { maxLength: 50, type: 'tel' })}
+      <div className="col-span-2">{field('email', true, { type: 'email', maxLength: 254, placeholder: 'name@company.com' })}</div>
+    </div>
+  );
+}
+
+/** Probability, priority, expected closing, source, referral and tags. */
+export function SalesDetailsFields({ value, onChange }: { value: CrmDetailsValue; onChange: (v: CrmDetailsValue) => void }) {
+  const set = <K extends keyof CrmDetailsValue>(k: K, v: CrmDetailsValue[K]) => onChange({ ...value, [k]: v });
+  const probabilityBad = !probabilityValid(value);
   return (
     <div className="grid grid-cols-2 gap-3">
       <Field label="Probability (%)">
@@ -46,12 +74,6 @@ export function CrmDetailsFields({ value, onChange }: { value: CrmDetailsValue; 
         {probabilityBad && <p className="mt-1 text-xs text-rose-600">Enter 0 to 100</p>}
       </Field>
       <Field label="Priority"><div className="pt-2"><PriorityStars value={value.priority} onChange={(n) => set('priority', n)} /></div></Field>
-      <Field label="Contact name">
-        <Input aria-label="Contact name" value={value.contactName} onChange={(e) => set('contactName', e.target.value)} />
-      </Field>
-      <Field label="Contact phone">
-        <Input aria-label="Contact phone" value={value.contactPhone} onChange={(e) => set('contactPhone', e.target.value)} />
-      </Field>
       <Field label="Expected closing">
         <Input type="date" aria-label="Expected closing" value={value.expectedClosing} onChange={(e) => set('expectedClosing', e.target.value)} />
       </Field>
@@ -94,7 +116,10 @@ function DetailsEditor({ q, onSave, onDone }: { q: Quotation; onDone: () => void
   return (
     <div className="space-y-3 rounded-md border border-border p-3" data-testid="details-editor">
       {error != null && <ApiErrorNotice error={error} />}
-      <CrmDetailsFields value={value} onChange={setValue} />
+      <SectionTitle>POC details</SectionTitle>
+      <PocDetailsFields value={value} onChange={setValue} showErrors />
+      <SectionTitle>Sales details</SectionTitle>
+      <SalesDetailsFields value={value} onChange={setValue} />
       <div className="flex justify-end gap-2">
         <Button variant="outline" onClick={onDone}>Cancel</Button>
         <Button disabled={saving || !crmDetailsValid(value)} onClick={() => void save()}>{saving ? 'Saving...' : 'Save details'}</Button>
@@ -254,24 +279,24 @@ export function QuotationDetail({
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing = !!q && editingId === q.id;
   return (
-    <SlideOver open={!!q} onClose={onClose} title={q?.opportunity ?? ''} description={q ? `${q.number} · ${q.customerName}` : undefined} width="md">
+    <SlideOver open={!!q} onClose={onClose} title={q ? `${q.number} · ${q.customerName}` : ''} description={q?.contactName ? `POC: ${q.contactName}` : undefined} width="md">
       {q && (
         <div className="space-y-6">
           {statusEditor && <StatusEditor key={`${q.id}:${q.phase}`} q={q} {...statusEditor} />}
           <InfoGrid>
             <InfoRow label="Hire Agreement No." value={q.hireAgreementNo || '-'} />
-            <InfoRow label="Email" value={q.email ?? '-'} />
+            <InfoRow label="Customer" value={q.customerName || '-'} />
             <InfoRow label="Stage" value={<PhaseBadge phase={q.phase} />} />
             <InfoRow label="Expected revenue" value={formatCurrency(q.amount, q.currency)} />
             <InfoRow label="Salesperson" value={q.salesRep ?? '—'} />
-            <InfoRow label="Valid until" value={q.validUntil ?? '—'} />
+            <InfoRow label="Quotation expiry date" value={q.validUntil ?? '—'} />
             {q.phase === 'Lost' && <InfoRow label="Lost reason" value={q.lostReason ?? '—'} />}
             {q.phase === 'Lost' && <InfoRow label="Lost by" value={q.lostBy ?? '—'} />}
             {q.notes && <InfoRow label="Notes" value={q.notes} />}
           </InfoGrid>
           <div>
             <div className="flex items-center justify-between">
-              <SectionTitle>CRM details</SectionTitle>
+              <SectionTitle>POC details</SectionTitle>
               {detailsEditor && !editing && (
                 <Button variant="ghost" size="sm" onClick={() => setEditingId(q.id)}>
                   <Pencil className="mr-1 h-3.5 w-3.5" /> Edit details
@@ -281,12 +306,17 @@ export function QuotationDetail({
             {editing && detailsEditor ? (
               <div className="mt-2"><DetailsEditor key={`${q.id}:${q.rowVersion}`} q={q} {...detailsEditor} onDone={() => setEditingId(null)} /></div>
             ) : (
+              <>
+              <InfoGrid>
+                <InfoRow label={POC_LABELS.contactName} value={q.contactName ?? '—'} />
+                <InfoRow label={POC_LABELS.contactPhone} value={q.contactPhone ?? '—'} />
+                <InfoRow label={POC_LABELS.email} value={q.email ?? '—'} />
+              </InfoGrid>
+              <SectionTitle>Sales details</SectionTitle>
               <InfoGrid>
                 <InfoRow label="Probability" value={q.probability === undefined ? '—' : `${q.probability}%`} />
                 <InfoRow label="Priority" value={<PriorityStars value={q.priority ?? 0} />} />
                 <InfoRow label="Expected closing" value={q.expectedClosing ?? '—'} />
-                <InfoRow label="Contact" value={q.contactName ?? '—'} />
-                <InfoRow label="Contact phone" value={q.contactPhone ?? '—'} />
                 <InfoRow label="Source" value={q.source ?? '—'} />
                 {q.referredBy && <InfoRow label="Referred by" value={q.referredBy} />}
                 <InfoRow
@@ -298,6 +328,7 @@ export function QuotationDetail({
                   )}
                 />
               </InfoGrid>
+              </>
             )}
           </div>
           <div>
@@ -345,15 +376,15 @@ export function QuotationDetail({
 export interface NewQuotationDraft {
   /** API customer id */
   customerId: string;
-  opportunity: string;
-  email?: string;
   amount: number;
+  /** Quotation expiry date. */
   validUntil?: string;
   notes?: string;
   /** Fleet (API machine id) and hire dates; they fill the quotation's hire agreement. */
   machineId: string;
   hireStartDate: string;
   hireEndDate: string;
+  /** POC details (filled from the customer) and sales details. */
   details: CrmDetailsValue;
 }
 /** Machines that cannot be hired out at all; the same list the planner booking form hides. */
@@ -366,15 +397,14 @@ export function NewQuotationDialog({
   /** Creates the quotation through the API. On failure the dialog stays open with every entered value. */
   onCreate: (d: NewQuotationDraft) => Promise<SaveResult>;
 }) {
-  const [opportunity, setOpportunity] = useState('');
   const [customerId, setCustomerId] = useState('');
-  const [email, setEmail] = useState('');
   const [amount, setAmount] = useState('');
   const [validUntil, setValidUntil] = useState('');
   const [notes, setNotes] = useState('');
   const [details, setDetails] = useState<CrmDetailsValue>(EMPTY_CRM_DETAILS);
   const [error, setError] = useState<unknown>(null);
   const [saving, setSaving] = useState(false);
+  const [touched, setTouched] = useState(false);
 
   const [machineId, setMachineId] = useState('');
   const [hireStartDate, setHireStartDate] = useState('');
@@ -382,28 +412,29 @@ export function NewQuotationDialog({
   const machines = useFleetMachines();
   const fleetOptions = (machines.data ?? []).filter((m) => m.id === machineId || !UNHIRABLE.has(String(m.status)));
   const datesOk = !!hireStartDate && !!hireEndDate && hireEndDate >= hireStartDate;
-  const valid = opportunity.trim() && customerId && Number(amount) > 0 && machineId && datesOk && crmDetailsValid(details);
+  const valid = !!customerId && Number(amount) > 0 && !!machineId && datesOk && crmDetailsValid(details);
 
   const reset = () => {
-    setOpportunity(''); setCustomerId(''); setEmail(''); setAmount(''); setValidUntil(''); setNotes(''); setMachineId(''); setHireStartDate(''); setHireEndDate('');
-    setDetails(EMPTY_CRM_DETAILS); setError(null);
+    setCustomerId(''); setAmount(''); setValidUntil(''); setNotes(''); setMachineId(''); setHireStartDate(''); setHireEndDate('');
+    setDetails(EMPTY_CRM_DETAILS); setError(null); setTouched(false);
   };
   const close = () => { reset(); onClose(); };
 
+  // The POC details come from the customer (contact person, phone and email). Choosing another customer replaces them;
+  // they can still be changed when the contact for this quotation is someone else.
   const onCustomerChange = (id: string) => {
     setCustomerId(id);
-    const c = customers.find((x) => x.id === id);
-    if (c && !email) setEmail(c.email ?? '');
+    setDetails((d) => ({ ...d, ...pocFromCustomer(customers.find((x) => x.id === id)) }));
   };
 
   const submit = async () => {
+    setTouched(true);
+    if (!valid) return;
     setSaving(true);
     setError(null);
     try {
       const res = await onCreate({
         customerId,
-        opportunity: opportunity.trim(),
-        email: email.trim() || undefined,
         amount: Number(amount),
         validUntil: validUntil || undefined,
         notes: notes || undefined,
@@ -423,11 +454,12 @@ export function NewQuotationDialog({
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={close}>Cancel</Button>
-          <Button disabled={!valid || saving} onClick={() => void submit()}>{saving ? 'Creating...' : 'Create'}</Button>
+          <Button disabled={saving} onClick={() => void submit()}>{saving ? 'Creating...' : 'Create'}</Button>
         </div>
       }
     >
       <div className="space-y-4">
+        <CompanyProfileWarning />
         {error != null && <ApiErrorNotice error={error} />}
         <Field label="Customer">
           <select
@@ -439,19 +471,22 @@ export function NewQuotationDialog({
             {customers.map((c) => <option key={c.id} value={c.id}>{c.customerName} ({c.customerId})</option>)}
           </select>
           <p className="mt-1 text-xs text-muted-foreground">The hire agreement number is allocated when the agreement is created.</p>
+          {touched && !customerId && <p className="mt-1 text-xs text-rose-600">Customer is required</p>}
         </Field>
-        <Field label="Opportunity">
-          <Input placeholder="e.g. ABC Company - Boom Lift Hire" value={opportunity} onChange={(e) => setOpportunity(e.target.value)} />
-        </Field>
-        <Field label="Email">
-          <Input type="email" placeholder="name@company.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        </Field>
+        <SectionTitle>POC details</SectionTitle>
+        {customerId && (
+          <p className="-mt-2 text-xs text-muted-foreground">Filled in from the customer. Change them if the contact for this quotation is someone else.</p>
+        )}
+        <PocDetailsFields value={details} onChange={setDetails} showErrors={touched || !!customerId} />
         <Field label="Salesperson"><Input value={salesperson} readOnly /></Field>
-        <Field label="Expected Revenue (AED)">
-          <Input type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <Field label="Expected Revenue (AED)" required>
+          <Input type="number" min={0} aria-label="Expected Revenue (AED)" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          {touched && !(Number(amount) > 0) && <p className="mt-1 text-xs text-rose-600">Enter an amount above 0</p>}
         </Field>
-        <Field label="Valid until"><Input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} /></Field>
-        <Field label="Fleet">
+        <Field label="Quotation expiry date">
+          <Input type="date" aria-label="Quotation expiry date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+        </Field>
+        <Field label="Fleet" required>
           <select
             aria-label="Fleet"
             className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
@@ -460,6 +495,7 @@ export function NewQuotationDialog({
             <option value="">{machines.isLoading ? 'Loading fleet...' : 'Select a fleet'}</option>
             {fleetOptions.map((m) => <option key={m.id} value={m.id}>{m.fleetNo || m.assetNumber} · {m.make} {m.model}</option>)}
           </select>
+          {touched && !machineId && <p className="mt-1 text-xs text-rose-600">Fleet is required</p>}
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Start date"><Input type="date" aria-label="Start date" value={hireStartDate} onChange={(e) => setHireStartDate(e.target.value)} /></Field>
@@ -468,17 +504,20 @@ export function NewQuotationDialog({
           </Field>
         </div>
         {hireStartDate && hireEndDate && !datesOk && <p role="alert" className="text-xs text-destructive">End date must be on or after the start date.</p>}
+        {touched && (!hireStartDate || !hireEndDate) && <p className="text-xs text-rose-600">Start date and end date are required</p>}
         <Field label="Notes"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-        <SectionTitle>CRM details</SectionTitle>
-        <CrmDetailsFields value={details} onChange={setDetails} />
+        <SectionTitle>Sales details</SectionTitle>
+        <SalesDetailsFields value={details} onChange={setDetails} />
       </div>
     </SlideOver>
   );
 }
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (
     <div className="space-y-1">
-      <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</label>
+      <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {label}{required && <span className="text-rose-500"> *</span>}
+      </label>
       {children}
     </div>
   );

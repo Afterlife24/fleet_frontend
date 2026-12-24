@@ -5,13 +5,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  BranchDto, CustomerCreateDto, CustomerDto, CustomerLpoCreateDto, CustomerLpoDto, CustomerLpoUpdateDto,
-  CustomerUpdateDto, HireAgreementCreateDto, HireAgreementUpdateDto, MachineDocumentDto, MachineManualStatusDto,
+  BranchDto, CompanyDto, CompanyPatch, CustomerCreateDto, CustomerDto, CustomerLpoCreateDto, CustomerLpoDto, CustomerLpoUpdateDto,
+  CustomerUpdateDto, HireAgreementUpdateDto, MachineDocumentDto, MachineManualStatusDto,
   MachineModelDto, QuotationCreateDto, QuotationDto, QuotationPhaseChangeDto, QuotationUpdateDto,
 } from '@/types/api';
 import { useAuthStore, JA_ORG_ID } from '@/store/authStore';
 import { queryKeys as legacyKeys } from '@/hooks/useQueries';
-import { branchesApi } from '@/services/api/company';
+import { branchesApi, companyApi, type BranchCreate, type BranchUpdate } from '@/services/api/company';
 import { customersApi } from '@/services/api/customers';
 import { customerLposApi } from '@/services/api/customerLpos';
 import { filesApi, waitUntilScanned } from '@/services/api/files';
@@ -63,6 +63,10 @@ function useInvalidate() {
       void qc.invalidateQueries({ queryKey: apiKeys.machineModels.all(scope) });
       void qc.invalidateQueries({ queryKey: legacyKeys.machines });
     },
+    // Same prefix as `licenseKeys.all` in hooks/api/useLicensesApi.ts (not imported: that module imports this one).
+    licenses: () => {
+      void qc.invalidateQueries({ queryKey: ['licenses', scope.orgId, scope.branch] });
+    },
     machineDocuments: (machineId: string) => {
       void qc.invalidateQueries({ queryKey: apiKeys.machineDocuments.child(scope, machineId, 'documents') });
     },
@@ -76,6 +80,58 @@ function useInvalidate() {
 }
 
 // ── Branches ────────────────────────────────────────────────────────────────
+
+/** The company profile from the server (lessor details printed on quotations and hire agreements). */
+export function useCompanyProfile() {
+  const scope = useQueryScope();
+  const ready = useApiReady();
+  return useQuery<CompanyDto>({
+    queryKey: apiKeys.company.detail(scope, 'profile'),
+    queryFn: () => companyApi.get(),
+    enabled: ready,
+  });
+}
+
+/** PATCH /company with the profile's row version. */
+export function useUpdateCompanyProfile() {
+  const qc = useQueryClient();
+  const scope = useQueryScope();
+  return useMutation({
+    mutationFn: ({ rowVersion, patch }: { rowVersion: number; patch: CompanyPatch }) => companyApi.update(rowVersion, patch),
+    onSuccess: (dto) => { qc.setQueryData(apiKeys.company.detail(scope, 'profile'), dto); },
+  });
+}
+
+/** Branches plugin: create / update / archive on the server; the branch dropdowns read the same list. */
+function useInvalidateBranches() {
+  const qc = useQueryClient();
+  const scope = useQueryScope();
+  return () => { void qc.invalidateQueries({ queryKey: apiKeys.branches.all(scope) }); };
+}
+
+export function useCreateApiBranch() {
+  const invalidate = useInvalidateBranches();
+  return useMutation({
+    mutationFn: ({ body, submissionId }: { body: BranchCreate; submissionId: string }) => branchesApi.create(body, submissionId),
+    onSuccess: invalidate,
+  });
+}
+
+export function useUpdateApiBranch() {
+  const invalidate = useInvalidateBranches();
+  return useMutation({
+    mutationFn: ({ id, rowVersion, patch }: { id: string; rowVersion: number; patch: BranchUpdate }) => branchesApi.update(id, rowVersion, patch),
+    onSuccess: invalidate,
+  });
+}
+
+export function useArchiveApiBranch() {
+  const invalidate = useInvalidateBranches();
+  return useMutation({
+    mutationFn: ({ id, rowVersion }: { id: string; rowVersion: number }) => branchesApi.archive(id, rowVersion),
+    onSuccess: invalidate,
+  });
+}
 
 export function useApiBranches() {
   const scope = useQueryScope();
@@ -156,7 +212,11 @@ export function useCreateMachine() {
   const inv = useInvalidate();
   return useMutation({
     mutationFn: ({ body, submissionId }: { body: MachineCreate; submissionId: string }) => machinesApi.create(body, submissionId),
-    onSuccess: inv.machines,
+    onSuccess: (_dto, { body }) => {
+      inv.machines();
+      // A certificate sent with the machine became a license.
+      if (body.tpcCertificate) inv.licenses();
+    },
   });
 }
 
@@ -325,15 +385,6 @@ export function useChangePhase() {
 /** Reads the latest agreement (used by the conflict "Reload latest" action). */
 export function fetchAgreement(id: string) {
   return hireAgreementsApi.get(id);
-}
-
-export function useCreateAgreement() {
-  const inv = useInvalidate();
-  return useMutation({
-    mutationFn: ({ body, submissionId }: { body: HireAgreementCreateDto; submissionId: string }) =>
-      hireAgreementsApi.create(body, submissionId),
-    onSuccess: inv.crm,
-  });
 }
 
 export function useUpdateAgreement() {

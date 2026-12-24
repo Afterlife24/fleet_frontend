@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { MqdRecord } from '@/types/collection';
 const h = vi.hoisted(() => ({
-  update: vi.fn(), complete: vi.fn(), toastSuccess: vi.fn(), toastError: vi.fn(),
+  update: vi.fn(), complete: vi.fn(), create: vi.fn(), toastSuccess: vi.fn(), toastError: vi.fn(),
   evidence: [] as { id: string; fileId: string; photoRole: string }[],
 }));
 vi.mock('@/lib/toast-helper', () => ({ toastSuccess: h.toastSuccess, toastError: h.toastError }));
@@ -14,8 +14,8 @@ vi.mock('@/hooks/api/useCollectionApi', () => ({
   fetchMqdReport: vi.fn(),
   openStoredFile: vi.fn(),
   useMqdEvidence: () => ({ data: { items: h.evidence }, refetch: vi.fn() }),
-  useCollectionWorld: () => ({ data: { bookings: [{ id: 'b-1', reference: 'QT-20260012' }], notes: [] } }),
-  useCreateMqdReport: () => ({ mutateAsync: vi.fn() }),
+  useCollectionWorld: () => ({ data: { bookings: [{ id: 'b-1', reference: 'QT-20260012', fleetNo: 'XYZ-007', customerName: 'DEF Trading LLC' }], notes: [] } }),
+  useCreateMqdReport: () => ({ mutateAsync: h.create }),
   useUpdateMqdReport: () => ({ mutateAsync: h.update }),
   useCompleteMqdReport: () => ({ mutateAsync: h.complete }),
 }));
@@ -25,6 +25,10 @@ vi.stubGlobal('ResizeObserver', ResizeObserverStub);
 const ON_HIRE = { onHireJA: 'JKL', onHireHirer: 'DEF rep', onHireHirerSign: 'true', onHireDate: '2026-12-10' };
 /** An MQD whose On Hire was saved (and locked): the Off Hire stage. */
 const offHireRecord = (over: Partial<MqdRecord> = {}) => record({ fields: { ...ON_HIRE, onHireSaved: 'true' }, ...over });
+const OFF_HIRE = { offHireJA: 'YZA', offHireHirer: 'Mr WXY', offHireDate: '2027-03-09', offHireHirerSign: 'true' };
+/** Off Hire stage with the Off Hire details filled in. */
+const filledOffHire = (over: Partial<MqdRecord> = {}) => record({ fields: { ...ON_HIRE, onHireSaved: 'true', ...OFF_HIRE }, ...over });
+const png = (name = 'p.png') => new File(['x'], name, { type: 'image/png' });
 const record = (over: Partial<MqdRecord> = {}): MqdRecord => ({
   id: 'm-1', orgId: 'o', number: 'HMQD-20260001', bookingId: 'b-1', phase: 'HIRE', date: '2026-12-10', hirer: 'DEF Trading LLC',
   fields: { ...ON_HIRE },
@@ -103,10 +107,31 @@ describe('MQDDialog On Hire, Off Hire and Complete', () => {
     expect(h.update).not.toHaveBeenCalled();
     expect(h.complete).not.toHaveBeenCalled();
   });
+  it('Complete needs the Off Hire details', async () => {
+    h.evidence.push({ id: 'e2', fileId: 'f2', photoRole: 'off_photoBodyLeft' });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<MQDDialog open onClose={() => undefined} record={offHireRecord()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Complete MQD' }));
+    expect(await screen.findByText('JA representative required')).toBeTruthy();
+    expect(screen.getByText('Hirer representative required')).toBeTruthy();
+    expect(screen.getByText('Off hire date required')).toBeTruthy();
+    expect(screen.getByText('Hirer signature required')).toBeTruthy();
+    expect(confirm).not.toHaveBeenCalled();
+    expect(h.complete).not.toHaveBeenCalled();
+  });
+  it('Save in the Off Hire stage stores the Off Hire details', async () => {
+    render(<MQDDialog open onClose={() => undefined} record={offHireRecord()} />);
+    const details = screen.getByTestId('mqd-offhire-details');
+    fireEvent.change(details.querySelector('input[placeholder="JA rep name"]') as HTMLInputElement, { target: { value: 'YZA' } });
+    fireEvent.click(screen.getByLabelText('I confirm machine condition at return'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(h.update).toHaveBeenCalledTimes(1));
+    expect(h.update.mock.calls[0][0].patch.fields).toMatchObject({ ...ON_HIRE, onHireSaved: 'true', offHireJA: 'YZA', offHireHirerSign: 'true' });
+  });
   it('Complete asks first; cancelling saves nothing', async () => {
     h.evidence.push({ id: 'e2', fileId: 'f2', photoRole: 'off_photoBodyLeft' });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    render(<MQDDialog open onClose={() => undefined} record={offHireRecord()} />);
+    render(<MQDDialog open onClose={() => undefined} record={filledOffHire()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Complete MQD' }));
     await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/cannot be edited/)));
     expect(h.update).not.toHaveBeenCalled();
@@ -116,9 +141,10 @@ describe('MQDDialog On Hire, Off Hire and Complete', () => {
     h.evidence.push({ id: 'e2', fileId: 'f2', photoRole: 'off_photoBodyLeft' });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const onSaved = vi.fn();
-    render(<MQDDialog open onClose={() => undefined} record={offHireRecord()} onSaved={onSaved} />);
+    render(<MQDDialog open onClose={() => undefined} record={filledOffHire()} onSaved={onSaved} />);
     fireEvent.click(screen.getByRole('button', { name: 'Complete MQD' }));
     await waitFor(() => expect(h.complete).toHaveBeenCalledTimes(1));
+    expect(h.update.mock.calls[0][0].patch.fields).toMatchObject(OFF_HIRE);
     expect(h.update).toHaveBeenCalledTimes(1);
     expect(h.complete).toHaveBeenCalledWith({ id: 'm-1', rowVersion: 4 });
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
@@ -133,5 +159,52 @@ describe('MQDDialog On Hire, Off Hire and Complete', () => {
     const date = document.querySelector('input[type="date"]') as HTMLInputElement;
     expect(date.closest('fieldset')?.disabled).toBe(true);
     expect(document.querySelectorAll('input[type="file"]:not([disabled])')).toHaveLength(0);
+  });
+});
+
+describe('MQDDialog photos, stages and new MQDs', () => {
+  beforeEach(() => {
+    h.update.mockReset().mockResolvedValue(dto());
+    h.create.mockReset();
+    h.toastSuccess.mockReset();
+    h.toastError.mockReset();
+    h.evidence.length = 0;
+  });
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  it('shows a tick on a slot with a chosen photo and on a stored photo, and counts them', () => {
+    h.evidence.push({ id: 'e1', fileId: 'f1', photoRole: 'photoBodyLeft' });
+    render(<MQDDialog open onClose={() => undefined} record={record()} />);
+    expect(screen.getByTestId('photo-slot-photoBodyLeft').dataset.state).toBe('uploaded');
+    expect(screen.getByLabelText('Body Left uploaded')).toBeTruthy();
+    expect(screen.getByTestId('photo-slot-photoPlatform').dataset.state).toBe('empty');
+    expect(screen.queryByLabelText('Platform selected')).toBeNull();
+    expect(screen.getByText('1 of 10 photos')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Platform photo'), { target: { files: [png('platform.png')] } });
+    expect(screen.getByTestId('photo-slot-photoPlatform').dataset.state).toBe('selected');
+    expect(screen.getByLabelText('Platform selected')).toBeTruthy();
+    expect(screen.getByText('platform.png (stored when you save)')).toBeTruthy();
+    expect(screen.getByText('2 of 10 photos')).toBeTruthy();
+  });
+  it('a new MQD has no Phase dropdown and is created as the On Hire (HIRE) MQD', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    h.create.mockResolvedValue(dto({ id: 'm-9', rowVersion: 1 }));
+    render(<MQDDialog open onClose={() => undefined} />);
+    expect(screen.queryByText(/Phase/)).toBeNull();
+    expect(screen.queryByText(/Collection \(return\)/)).toBeNull();
+    expect(screen.getByTestId('mqd-stage').textContent).toContain('1. On Hire photos and details');
+    expect(screen.getByTestId('mqd-stage').textContent).toContain('2. Off Hire (after On Hire is saved)');
+    expect(screen.queryByTestId('mqd-offhire')).toBeNull();
+  });
+  it('after On Hire is saved the MQD waits for the Off Hire photos and details', () => {
+    render(<MQDDialog open onClose={() => undefined} record={offHireRecord()} />);
+    expect(screen.getByTestId('mqd-stage').textContent).toContain('1. On Hire saved');
+    expect(screen.getByTestId('mqd-stage').textContent).toContain('2. Waiting for the Off Hire photos and details');
+    expect(screen.getByTestId('mqd-offhire-details')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Complete MQD' })).toBeTruthy();
+  });
+  it('shows an existing collection MQD with its phase as text, without the On Hire / Off Hire steps', () => {
+    render(<MQDDialog open onClose={() => undefined} record={record({ phase: 'COLLECTION', number: 'MQD-20260001' } as Partial<MqdRecord>)} />);
+    expect(screen.getByTestId('mqd-phase').textContent).toBe('Collection (return)');
+    expect(screen.queryByTestId('mqd-stage')).toBeNull();
   });
 });

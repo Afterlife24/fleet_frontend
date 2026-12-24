@@ -92,7 +92,7 @@ function CrmScreen() {
         input: { toPhase: phaseToApi(to), ...(reason ? { reason } : {}) },
       });
       submissions.current.delete(key);
-      toastSuccess(`${q.opportunity} moved to ${to}`);
+      toastSuccess(`${q.number} moved to ${to}`);
       return { ok: true };
     } catch (error) {
       toastError(errorText(error));
@@ -214,14 +214,14 @@ function CrmScreen() {
             const q = await createQuotation.mutateAsync({
               submissionId: createSubmission.current,
               body: {
-                customerId: d.customerId, opportunity: d.opportunity, email: d.email ?? null, amount: d.amount,
+                customerId: d.customerId, amount: d.amount,
                 validUntil: d.validUntil ?? null, notes: d.notes ?? null, ...crmDetailsPatch(d.details),
                 machineId: d.machineId, hireStartDate: d.hireStartDate, hireEndDate: d.hireEndDate,
                 salesUserId: useSessionStore.getState().session?.user.id ?? null,
               },
             });
             createSubmission.current = newSubmissionId();
-            toastSuccess(`${q.opportunity} created (${q.quotationNo})`);
+            toastSuccess(`Quotation ${q.quotationNo} created`);
             setNewOpen(false);
             return { ok: true };
           } catch (error) {
@@ -235,12 +235,13 @@ function CrmScreen() {
 
 // ── List view ───────────────────────────────────────────────────────────────
 
-// Same layout as the Odoo CRM list: Opportunity, Hire Agreement No., Contact, Email, Salesperson, Revenue, Stage.
+// Hire Agreement No. (the quotation number), Customer, POC contact name, POC contact phone, POC email, Salesperson, Revenue.
 const baseColumns: Column<Quotation>[] = [
-  { key: 'opportunity', header: 'Opportunity', sortable: true, render: (r) => <span className="font-medium">{r.opportunity}</span> },
-  { key: 'hireAgreementNo', header: 'Hire Agreement No.', sortable: true, render: (r) => <span className="font-mono text-xs">{r.hireAgreementNo}</span> },
-  { key: 'customerName', header: 'Contact Name', sortable: true },
-  { key: 'email', header: 'Email', render: (r) => <span className="text-muted-foreground">{r.email ?? ''}</span> },
+  { key: 'hireAgreementNo', header: 'Hire Agreement No.', sortable: true, render: (r) => <span className="font-mono text-xs">{r.hireAgreementNo || r.number}</span> },
+  { key: 'customerName', header: 'Customer', sortable: true, render: (r) => <span className="font-medium">{r.customerName}</span> },
+  { key: 'contactName', header: 'POC contact name', sortable: true, render: (r) => r.contactName ?? '—' },
+  { key: 'contactPhone', header: 'POC contact phone', render: (r) => <span className="tabular-nums text-muted-foreground">{r.contactPhone ?? '—'}</span> },
+  { key: 'email', header: 'POC email', render: (r) => <span className="text-muted-foreground">{r.email ?? '—'}</span> },
   { key: 'salesRep', header: 'Salesperson' },
   { key: 'amount', header: 'Expected Revenue', sortable: true, sortAccessor: (r) => r.amount, render: (r) => <span className="tabular-nums">{formatCurrency(r.amount, r.currency)}</span> },
 ];

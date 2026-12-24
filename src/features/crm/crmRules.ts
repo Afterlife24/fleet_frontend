@@ -105,7 +105,7 @@ export function searchLost(qs: Quotation[], text: string): Quotation[] {
   const t = text.trim().toLowerCase();
   const lost = byPhase(qs, 'Lost');
   if (!t) return lost;
-  return lost.filter((q) => has(q.number, t) || has(q.opportunity, t) || has(q.hireAgreementNo, t) || has(q.customerName, t) || has(q.lostReason, t));
+  return lost.filter((q) => has(q.number, t) || has(q.hireAgreementNo, t) || has(q.customerName, t) || has(q.contactName, t) || has(q.lostReason, t));
 }
 
 export function filterList(qs: Quotation[], phase: QuotationPhase | 'All', text: string): Quotation[] {
@@ -113,7 +113,7 @@ export function filterList(qs: Quotation[], phase: QuotationPhase | 'All', text:
   return qs.filter(
     (q) =>
       (phase === 'All' || q.phase === phase) &&
-      (!t || has(q.number, t) || has(q.opportunity, t) || has(q.hireAgreementNo, t) || has(q.customerName, t) || has(q.lostReason, t)),
+      (!t || has(q.number, t) || has(q.hireAgreementNo, t) || has(q.customerName, t) || has(q.contactName, t) || has(q.lostReason, t)),
   );
 }
 

@@ -49,7 +49,7 @@ function setOrg(orgId: string) {
 }
 
 const quotation = (over: Partial<Quotation>): Quotation => ({
-  id: 'q-1', orgId: ORG, number: 'QT-2026-0001', opportunity: 'ABC - Boom Lift', hireAgreementNo: 'HA-2026-00001',
+  id: 'q-1', orgId: ORG, number: 'QT-2026-0001', hireAgreementNo: 'HA-2026-00001',
   customerId: ABC_ID, customerName: 'ABC Company LLC', amount: 5000, currency: 'AED', phase: 'Won', history: [],
   createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z', ...over,
 } as Quotation);
@@ -128,12 +128,16 @@ describe('Customer detail links (read adapter copies)', () => {
 
 describe('CRM create picks an existing API customer', () => {
   it('creates the quotation for the selected customer id with an idempotency submission id', async () => {
-    api.quotations.create.mockImplementation(async (body: { opportunity: string }) => quotationDto('N1', 'AWAITING', { opportunity: body.opportunity }));
+    api.quotations.create.mockImplementation(async () => quotationDto('N1', 'AWAITING'));
     renderScreen(<CrmPage />);
     fireEvent.click(await screen.findByRole('button', { name: /new quotation/i }));
     fireEvent.change(await screen.findByLabelText('Customer'), { target: { value: 'c-1' } });
-    fireEvent.change(screen.getByPlaceholderText(/ABC Company - Boom Lift Hire/), { target: { value: 'Variant name test' } });
-    fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '1200' } });
+    expect(screen.queryByPlaceholderText(/ABC Company - Boom Lift Hire/)).toBeNull(); // no opportunity field
+    // The POC details are filled in from the customer.
+    expect((screen.getByLabelText('POC contact name') as HTMLInputElement).value).toBe('Mr. A');
+    expect((screen.getByLabelText('POC contact phone') as HTMLInputElement).value).toBe('+971500000000');
+    expect((screen.getByLabelText('POC email') as HTMLInputElement).value).toBe('a@abc.test');
+    fireEvent.change(screen.getByLabelText('Expected Revenue (AED)'), { target: { value: '1200' } });
     fireEvent.change(screen.getByLabelText('Fleet'), { target: { value: 'm-1' } });
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-10' } });
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-03-09' } });
@@ -142,8 +146,10 @@ describe('CRM create picks an existing API customer', () => {
     await waitFor(() => expect(toasts.success).toHaveBeenCalled());
     const [body, submissionId] = api.quotations.create.mock.calls[0];
     expect(body).toMatchObject({
-      customerId: 'c-1', opportunity: 'Variant name test', amount: 1200, machineId: 'm-1', hireStartDate: '2026-12-10', hireEndDate: '2027-03-09',
+      customerId: 'c-1', amount: 1200, machineId: 'm-1', hireStartDate: '2026-12-10', hireEndDate: '2027-03-09',
+      contactName: 'Mr. A', contactPhone: '+971500000000', email: 'a@abc.test',
     });
+    expect(body).not.toHaveProperty('opportunity');
     expect(typeof submissionId).toBe('string');
     expect(api.customers.create).not.toHaveBeenCalled(); // no customer is invented by the browser
   });
@@ -153,8 +159,8 @@ describe('CRM create picks an existing API customer', () => {
     renderScreen(<CrmPage />);
     fireEvent.click(await screen.findByRole('button', { name: /new quotation/i }));
     fireEvent.change(await screen.findByLabelText('Customer'), { target: { value: 'c-1' } });
-    fireEvent.change(screen.getByPlaceholderText(/ABC Company - Boom Lift Hire/), { target: { value: 'Keep me' } });
-    fireEvent.change(document.querySelector('input[type="number"]') as HTMLInputElement, { target: { value: '99' } });
+    fireEvent.change(screen.getByLabelText('POC contact name'), { target: { value: 'Keep me' } });
+    fireEvent.change(screen.getByLabelText('Expected Revenue (AED)'), { target: { value: '99' } });
     fireEvent.change(screen.getByLabelText('Fleet'), { target: { value: 'm-1' } });
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-10' } });
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-03-09' } });
@@ -163,7 +169,7 @@ describe('CRM create picks an existing API customer', () => {
     const err = await screen.findByTestId('api-error');
     expect(err.textContent).toContain('Customer is not in your branch scope');
     expect(err.textContent).toContain('corr-q1');
-    expect((screen.getByPlaceholderText(/ABC Company - Boom Lift Hire/) as HTMLInputElement).value).toBe('Keep me');
+    expect((screen.getByLabelText('POC contact name') as HTMLInputElement).value).toBe('Keep me');
     expect((screen.getByLabelText('Customer') as HTMLSelectElement).value).toBe('c-1');
     expect(toasts.success).not.toHaveBeenCalled();
   });
@@ -195,22 +201,56 @@ describe('Customer form (API)', () => {
   const openForm = (editRecord?: Parameters<typeof CustomerANIFormDialog>[0]['editRecord']) =>
     renderScreen(<CustomerANIFormDialog open onClose={() => {}} editRecord={editRecord} />);
 
+  it('has no Customer ID at all (the server creates it) and requires company, company email, contact person, phone and contact email', async () => {
+    openForm();
+    await screen.findByPlaceholderText(/ABC Company LLC/);
+    expect(screen.queryByText(/Customer ID/i)).toBeNull();
+    expect(screen.queryByText(/Created automatically/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Create Customer' }));
+    expect(await screen.findByText('Contact person is required')).toBeTruthy();
+    expect(screen.getByText('Contact email is required')).toBeTruthy();
+    expect(screen.getByText('Company email is required')).toBeTruthy();
+    expect(api.customers.create).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByPlaceholderText('accounts@company.com'), { target: { value: 'not-an-email' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Customer' }));
+    expect(await screen.findByText('Enter a valid email')).toBeTruthy();
+    expect(api.customers.create).not.toHaveBeenCalled();
+  });
+  it('creates without sending a customer code and sends the point of contact', async () => {
+    api.customers.create.mockResolvedValue(customerDto({ customerCode: 'CUST-000126' }));
+    openForm();
+    fireEvent.change(await screen.findByPlaceholderText(/ABC Company LLC/), { target: { value: 'New Co LLC' } });
+    fireEvent.change(screen.getByPlaceholderText('e.g. 100412345600003'), { target: { value: '100000000000009' } });
+    fireEvent.change(screen.getByPlaceholderText('e.g. Mr KLM'), { target: { value: 'Ms NOP' } });
+    fireEvent.change(screen.getByPlaceholderText('+971 50 1234567'), { target: { value: '+971500000009' } });
+    fireEvent.change(screen.getByPlaceholderText('accounts@company.com'), { target: { value: 'nop@newco.test' } });
+    fireEvent.change(screen.getByPlaceholderText('info@company.com'), { target: { value: 'info@company.test' } });
+    fireEvent.change(screen.getByPlaceholderText(/42 Sheikh Zayed/), { target: { value: 'Dubai' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Customer' }));
+    await waitFor(() => expect(api.customers.create).toHaveBeenCalledTimes(1));
+    const body = api.customers.create.mock.calls[0][0] as Record<string, unknown>;
+    expect(body).not.toHaveProperty('customerCode');
+    expect(body).toMatchObject({ name: 'New Co LLC', attn: 'Ms NOP', email: 'nop@newco.test', companyEmail: 'info@company.test' });
+  });
   it('shows the duplicate error with the correlation id, keeps the entered values and creates nothing', async () => {
     api.customers.create.mockRejectedValue(new ApiClientError({
       code: 'DUPLICATE', message: 'A customer with this name already exists', status: 409, correlationId: 'corr-dup',
       fieldErrors: { name: 'duplicate' },
     }));
     openForm();
-    fireEvent.change(await screen.findByPlaceholderText(/Al Futtaim/), { target: { value: 'abc company' } });
+    fireEvent.change(await screen.findByPlaceholderText(/ABC Company LLC/), { target: { value: 'abc company' } });
     fireEvent.change(screen.getByPlaceholderText('e.g. 100412345600003'), { target: { value: '100000000000001' } });
+    fireEvent.change(screen.getByPlaceholderText('e.g. Mr KLM'), { target: { value: 'Mr KLM' } });
     fireEvent.change(screen.getByPlaceholderText('+971 50 1234567'), { target: { value: '+971500000000' } });
+    fireEvent.change(screen.getByPlaceholderText('accounts@company.com'), { target: { value: 'klm@example.com' } });
+    fireEvent.change(screen.getByPlaceholderText('info@company.com'), { target: { value: 'info@company.test' } });
     fireEvent.change(screen.getByPlaceholderText(/42 Sheikh Zayed/), { target: { value: 'Dubai' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create Customer' }));
 
     const err = await screen.findByTestId('api-error');
     expect(err.textContent).toContain('already exists');
     expect(err.textContent).toContain('corr-dup');
-    expect((screen.getByPlaceholderText(/Al Futtaim/) as HTMLInputElement).value).toBe('abc company');
+    expect((screen.getByPlaceholderText(/ABC Company LLC/) as HTMLInputElement).value).toBe('abc company');
     expect((screen.getByPlaceholderText('e.g. 100412345600003') as HTMLInputElement).value).toBe('100000000000001');
     expect(toasts.success).not.toHaveBeenCalled();
   });
@@ -220,10 +260,10 @@ describe('Customer form (API)', () => {
     api.customers.get.mockResolvedValue(customerDto({ rowVersion: 9, name: 'Changed by someone else' }));
     openForm({
       id: 'c-1', fleetLogId: '', aniRavaliActive: false, customerId: ABC_ID, customerName: 'ABC Company LLC', trn: '1',
-      address: 'Dubai', attl: 0, contactNumber: '+971', status: 'Active', branchName: '', rowVersion: 3,
+      address: 'Dubai', attl: 0, contactNumber: '+971', attn: 'Mr KLM', email: 'klm@example.com', companyEmail: 'info@example.com', status: 'Active', branchName: '', rowVersion: 3,
       createdAt: '', updatedAt: '',
     });
-    const name = await screen.findByPlaceholderText(/Al Futtaim/);
+    const name = await screen.findByPlaceholderText(/ABC Company LLC/);
     fireEvent.change(name, { target: { value: 'My edit' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
 
@@ -232,7 +272,7 @@ describe('Customer form (API)', () => {
     fireEvent.click(screen.getByRole('button', { name: /reload latest/i }));
     await waitFor(() => expect(api.customers.get).toHaveBeenCalledWith('c-1'));
     await waitFor(() => expect(screen.queryByTestId('api-error')).toBeNull());
-    expect((screen.getByPlaceholderText(/Al Futtaim/) as HTMLInputElement).value).toBe('My edit');
+    expect((screen.getByPlaceholderText(/ABC Company LLC/) as HTMLInputElement).value).toBe('My edit');
 
     api.customers.update.mockResolvedValue(customerDto({ rowVersion: 10 }));
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -243,12 +283,25 @@ describe('Customer form (API)', () => {
   it('names /api/v1 when the service is unavailable and keeps the values', async () => {
     api.customers.create.mockRejectedValue(unavailableError());
     openForm();
-    fireEvent.change(await screen.findByPlaceholderText(/Al Futtaim/), { target: { value: 'Keep Me LLC' } });
+    fireEvent.change(await screen.findByPlaceholderText(/ABC Company LLC/), { target: { value: 'Keep Me LLC' } });
     fireEvent.change(screen.getByPlaceholderText('e.g. 100412345600003'), { target: { value: '1' } });
+    fireEvent.change(screen.getByPlaceholderText('e.g. Mr KLM'), { target: { value: 'Mr KLM' } });
     fireEvent.change(screen.getByPlaceholderText('+971 50 1234567'), { target: { value: '+971500000000' } });
+    fireEvent.change(screen.getByPlaceholderText('accounts@company.com'), { target: { value: 'klm@example.com' } });
+    fireEvent.change(screen.getByPlaceholderText('info@company.com'), { target: { value: 'info@company.test' } });
     fireEvent.change(screen.getByPlaceholderText(/42 Sheikh Zayed/), { target: { value: 'Dubai' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create Customer' }));
     expect((await screen.findByTestId('api-error')).textContent).toContain('/api/v1');
-    expect((screen.getByPlaceholderText(/Al Futtaim/) as HTMLInputElement).value).toBe('Keep Me LLC');
+    expect((screen.getByPlaceholderText(/ABC Company LLC/) as HTMLInputElement).value).toBe('Keep Me LLC');
+  });
+});
+
+describe('Customers list without Customer ID', () => {
+  it('has no Customer ID column', async () => {
+    api.customers.list.mockResolvedValue(page([customerDto()]));
+    renderScreen(<CustomerANIPage />);
+    await screen.findByText('ABC Company LLC');
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent?.trim())).not.toContain('Customer ID');
+    expect(screen.queryByText('CUST-000125')).toBeNull();
   });
 });

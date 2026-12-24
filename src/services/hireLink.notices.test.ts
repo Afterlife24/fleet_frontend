@@ -41,7 +41,6 @@ function makeQuotation(over: Partial<Quotation> = {}): Quotation {
     id: QT_ID,
     orgId: JA_ORG_ID,
     number: QT_NUMBER,
-    opportunity: 'ABC - Boom Lift',
     hireAgreementNo: 'HA-9001',
     customerId: 'CUS-1',
     customerName: 'ABC Company',

@@ -49,7 +49,6 @@ const quotationsArb = fc
       orgId: fc.constantFrom(...ORGS),
       customerName: anyNameArb,
       phase: fc.constantFrom(...phases),
-      opportunity: fc.string({ maxLength: 10 }),
     }),
     { maxLength: 12 },
   )
@@ -61,7 +60,6 @@ const quotationsArb = fc
         updatedAt: '2025-01-01T00:00:00.000Z',
         orgId: r.orgId,
         number: `QT-${i}`,
-        opportunity: r.opportunity,
         hireAgreementNo: '',
         customerId: `c-${i}`,
         customerName: r.customerName,
@@ -100,7 +98,7 @@ describe('Property 3: listQuotationOptions', () => {
         const expected = key
           ? qs
               .filter((q) => q.orgId === orgId && companyKey(q.customerName) === key)
-              .map((q) => ({ id: q.id, number: q.number, opportunity: q.opportunity, phase: q.phase }))
+              .map((q) => ({ id: q.id, number: q.number, customerName: q.customerName, phase: q.phase }))
           : [];
         expect(res.options).toEqual(expected);
       }),
@@ -131,7 +129,6 @@ describe('Property 3: listQuotationOptions', () => {
             updatedAt: '',
             orgId,
             number: id,
-            opportunity: 'o',
             hireAgreementNo: '',
             customerId: id,
             customerName: name,

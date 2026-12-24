@@ -154,14 +154,11 @@ export function LoginPage() {
           </div>}
         </div>
 
-        {isProduction ? (
-          <p className="mt-6 text-center text-sm text-muted-foreground">Accounts are created by your administrator.</p>
-        ) : (
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            New company?{' '}
-            <Link to="/signup" className="font-semibold text-primary hover:underline">Create an account</Link>
-          </p>
-        )}
+        {/* Self sign-up (SaaS): a new company registers itself; staff are added by their company owner. */}
+        <p className="mt-6 text-center text-sm text-muted-foreground">
+          New company?{' '}
+          <Link to="/signup" className="font-semibold text-primary hover:underline">Create an account</Link>
+        </p>
         <p className="mt-2 text-center text-xs text-muted-foreground/70">© {BRAND.year} {BRAND.name}. All rights reserved.</p>
       </div>
     </div>

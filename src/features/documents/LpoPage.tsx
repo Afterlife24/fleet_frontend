@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Download, Paperclip, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { DataTable, type Column } from '@/components/tables/DataTable';
 import { Button } from '@/components/ui/button';
@@ -7,14 +7,50 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { LoadingState } from '@/components/common/EmptyState';
-import { ApiErrorNotice, ApiSessionGate, describeApiError } from '@/components/common/ApiStatus';
+import { ApiErrorNotice, ApiSessionGate, describeApiError, errorText } from '@/components/common/ApiStatus';
 import {
   fetchLpo, uploadLpoFile, useCreateLpo, useCrmData, useLpos, useSubmission, useUpdateLpo,
 } from '@/hooks/useApiResources';
 import { FileScanError, waitUntilScanned } from '@/services/api/files';
 import type { CustomerLpoDto } from '@/types/api';
 import { formatCurrency } from '@/utils/format';
-import { toastSuccess } from '@/lib/toast-helper';
+import { toastError, toastSuccess } from '@/lib/toast-helper';
+import { fetchFileBlob } from '@/services/api/fileDownload';
+import { downloadBlob } from '@/services/collectionPdf';
+
+/** The name the attachment downloads under: its original name, else the LPO number with the type's extension. */
+function attachmentName(r: Pick<CustomerLpoDto, 'lpoNo' | 'fileName' | 'fileContentType'>): string {
+  if (r.fileName) return r.fileName;
+  const ext = r.fileContentType === 'image/png' ? 'png' : r.fileContentType === 'image/jpeg' ? 'jpg' : 'pdf';
+  return `${r.lpoNo.trim().replace(/[^A-Za-z0-9._-]+/g, '-')}.${ext}`;
+}
+
+/** Downloads the LPO's attached file. A click in the table never opens the edit form. */
+function AttachmentButton({ lpo }: { lpo: CustomerLpoDto }) {
+  const [busy, setBusy] = useState(false);
+  if (!lpo.fileId) return <span className="text-muted-foreground">—</span>;
+  const name = attachmentName(lpo);
+  return (
+    <Button
+      size="sm" variant="outline" className="h-7 max-w-[14rem] px-2 text-xs" disabled={busy}
+      title={name} aria-label={`Download attachment ${name} of LPO ${lpo.lpoNo}`}
+      onClick={async (e) => {
+        e.stopPropagation();
+        setBusy(true);
+        try {
+          downloadBlob(await fetchFileBlob(lpo.fileId!), name);
+        } catch (err) {
+          toastError(errorText(err));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <Download className="mr-1 h-3.5 w-3.5 shrink-0" />
+      <span className="truncate">{busy ? 'Downloading...' : name}</span>
+    </Button>
+  );
+}
 
 
 /** Customer LPO page. Lists, creates and edits LPOs through `/api/v1/customer-lpos`; waits for the API session. */
@@ -42,7 +78,7 @@ function LpoScreen() {
     { key: 'receivedOn', header: 'Received', sortable: true },
     { key: 'validUntil', header: 'Valid until', render: (r) => <span>{r.validUntil ?? '—'}</span> },
     { key: 'amount', header: 'Amount', sortable: true, sortAccessor: (r) => Number(r.amount ?? 0), render: (r) => <span className="tabular-nums">{r.amount ? formatCurrency(Number(r.amount), r.currencyCode) : '—'}</span> },
-    { key: 'fileId', header: 'File', render: (r) => <span>{r.fileId ? 'Attached' : '—'}</span> },
+    { key: 'fileId', header: 'Attachment', render: (r) => <AttachmentButton lpo={r} /> },
   ];
 
   return (
@@ -181,7 +217,7 @@ function LpoFormDialog({ open, editing, onClose }: { open: boolean; editing: Cus
               <label htmlFor="lpo-quotation" className="text-xs font-medium text-muted-foreground">Quotation <span className="text-rose-500">*</span></label>
               <select id="lpo-quotation" className={selectClass} value={form.quotationId} disabled={isEdit} onChange={(e) => { set('quotationId', e.target.value); set('hireAgreementId', ''); }}>
                 <option value="">Select a quotation</option>
-                {quotations.map((q) => <option key={q.id} value={q.id}>{q.number} · {q.customerName} · {q.opportunity}</option>)}
+                {quotations.map((q) => <option key={q.id} value={q.id}>{q.number} · {q.customerName}</option>)}
               </select>
               {fieldErrors.quotationId && <p className="text-xs text-rose-500">{fieldErrors.quotationId}</p>}
             </div>
@@ -213,7 +249,11 @@ function LpoFormDialog({ open, editing, onClose }: { open: boolean; editing: Cus
             <div className="space-y-1 sm:col-span-2">
               <label htmlFor="lpo-file" className="text-xs font-medium text-muted-foreground">LPO file (optional, PDF, PNG or JPEG)</label>
               <input id="lpo-file" type="file" accept="application/pdf,image/png,image/jpeg" className="text-sm" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setUploadedFileId(null); }} />
-              {isEdit && editing?.fileId && !file && <p className="text-xs text-muted-foreground">A file is attached. Choose another file to replace it.</p>}
+              {isEdit && editing?.fileId && !file && (
+                <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                  <Paperclip className="h-3 w-3" /> Attached: <span className="font-medium text-foreground">{attachmentName(editing)}</span>. Choose another file to replace it.
+                </p>
+              )}
             </div>
             <div className="space-y-1 sm:col-span-2">
               <label htmlFor="lpo-notes" className="text-xs font-medium text-muted-foreground">Notes</label>

@@ -22,7 +22,6 @@ const quotationArb: fc.Arbitrary<Quotation> = fc
     id: `qt-${n}`,
     orgId,
     number: `QT-2026-${String(n).padStart(4, '0')}`,
-    opportunity: `Opp ${n}`,
     hireAgreementNo: 'HA-2026-00001',
     customerId: `CUS-${n}`,
     customerName: name,

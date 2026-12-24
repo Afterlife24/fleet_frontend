@@ -12,14 +12,28 @@ const api = vi.hoisted(() => ({
   docs: { list: vi.fn(), create: vi.fn(), deactivate: vi.fn() },
   files: { upload: vi.fn(), get: vi.fn() },
   branches: { list: vi.fn() },
+  licenses: { list: vi.fn(), create: vi.fn() },
+  scan: vi.fn(),
+  fetchBlob: vi.fn(),
+  saveBlob: vi.fn(),
 }));
 vi.mock('@/services/api/machines', () => ({ machinesApi: api.machines }));
 vi.mock('@/services/api/machineModels', () => ({ machineModelsApi: api.models }));
 vi.mock('@/services/api/machineDocuments', () => ({ machineDocumentsApi: api.docs }));
 vi.mock('@/services/api/files', () => ({ filesApi: api.files }));
 vi.mock('@/services/api/company', () => ({ branchesApi: api.branches }));
+vi.mock('@/services/api/licenses', () => ({ licensesApi: api.licenses }));
+vi.mock('@/services/api/fileDownload', () => ({ fetchFileBlob: api.fetchBlob }));
+vi.mock('@/hooks/api/usePlannerApi', async (orig) => ({
+  ...(await orig<typeof import('@/hooks/api/usePlannerApi')>()), waitForCleanFile: api.scan,
+}));
+vi.mock('@/services/collectionPdf', async (orig) => ({
+  ...(await orig<typeof import('@/services/collectionPdf')>()), downloadBlob: api.saveBlob,
+}));
 
 import { useAuthStore, JA_ORG_ID, type AuthUser } from '@/store/authStore';
+import { useSessionStore } from '@/services/api/session';
+import type { LicenseDto } from '@/services/api/licenses';
 import { ApiClientError } from '@/services/api/http';
 import {
   branchDto, machineDocDto, machineDto, modelDto, page, renderScreen, setSessionReady, staleError, unavailableError,
@@ -37,7 +51,15 @@ beforeEach(() => {
   api.models.list.mockResolvedValue(page([modelDto('m-1', 'JLG', '660SJ')]));
   api.branches.list.mockResolvedValue(page([branchDto('b-1', 'Dubai HQ')]));
   api.docs.list.mockResolvedValue({ items: [machineDocDto('d1', '1')], documentTypes: ['Certificate'] });
+  api.licenses.list.mockResolvedValue({ items: [], total: 0 });
+  api.scan.mockResolvedValue(undefined);
+  useSessionStore.setState((s) => ({ session: s.session && { ...s.session, permissions: ['machines.read', 'machines.write'] } }));
 });
+const license = (id: string, machineId: string, over: Partial<LicenseDto> = {}): LicenseDto => ({
+  id, machineId, fleetNo: `F-${machineId}`, tpcId: `TPC-${id}`, expiresOn: '2027-06-30', fileId: `file-${id}`, fileName: `${id}.pdf`,
+  active: true, createdAt: '2026-12-01T08:00:00.000Z', createdByName: 'GHI', updatedAt: '2026-12-01T08:00:00.000Z', rowVersion: 1, ...over,
+});
+const pdfFile = (name = 'tpc.pdf', type = 'application/pdf') => new File(['%PDF-1.4'], name, { type });
 afterEach(cleanup);
 
 async function fillRequired() {
@@ -143,6 +165,129 @@ describe('Fleet screen (API)', () => {
     fireEvent.click(await screen.findByText('A-1'));
     expect(await screen.findByText('Doc d1')).toBeTruthy();
     expect(api.docs.list).toHaveBeenCalledWith('1', { active: true });
+  });
+
+  it('shows a TPC certificate column that downloads the fleet\'s latest certificate without opening the panel', async () => {
+    api.licenses.list.mockResolvedValue({
+      items: [
+        license('old', '1', { tpcId: 'TPC-OLD', createdAt: '2026-01-01T08:00:00.000Z' }),
+        license('new', '1', { tpcId: 'TPC-NEW', fileName: 'renewal.pdf' }),
+      ],
+      total: 2,
+    });
+    const blob = new Blob(['pdf']);
+    api.fetchBlob.mockResolvedValue(blob);
+    renderScreen(<FleetPage />);
+    expect(await screen.findByText('A-1')).toBeTruthy();
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent?.trim())).toContain('TPC certificate');
+    const btn = await screen.findByRole('button', { name: 'Download TPC certificate TPC-NEW for F-1' });
+    expect(screen.queryByRole('button', { name: /TPC-OLD/ })).toBeNull();
+    const row2 = screen.getByText('A-2').closest('tr') as HTMLElement;
+    expect(row2.querySelector('button[aria-label^="Download TPC"]')).toBeNull();
+    fireEvent.click(btn);
+    await waitFor(() => expect(api.saveBlob).toHaveBeenCalledWith(blob, 'renewal.pdf'));
+    expect(api.fetchBlob).toHaveBeenCalledWith('file-new');
+    expect(screen.queryByTestId('machine-tpc-certificates')).toBeNull(); // the row click did not open the panel
+  });
+
+  it('creates a machine with its TPC certificate: uploads, waits for the scan, then sends it with the machine', async () => {
+    api.files.upload.mockResolvedValue({ id: 'file-77' });
+    api.machines.create
+      .mockRejectedValueOnce(new ApiClientError({ code: 'DUPLICATE', message: 'A machine with this asset, fleet or serial number already exists', status: 409, correlationId: 'c', fieldErrors: { fleetNo: 'duplicate' } }))
+      .mockResolvedValue(machineDto('9', { tpcExpiresOn: '2027-08-31' }));
+    renderScreen(<FleetPage />);
+    await screen.findByText('A-1');
+    fireEvent.click(screen.getByRole('button', { name: /add machine/i }));
+    await fillRequired();
+    fireEvent.change(screen.getByLabelText(/^TPC ID/), { target: { value: ' TPC-77 ' } });
+    fireEvent.change(screen.getByLabelText(/^TPC expiry/), { target: { value: '2027-08-31' } });
+    fireEvent.change(screen.getByLabelText(/^TPC supplier/), { target: { value: 'ABC Inspection' } });
+    fireEvent.change(screen.getByLabelText(/Certificate file/), { target: { files: [pdfFile()] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Machine' }));
+    await screen.findByTestId('api-error');
+    expect(api.files.upload).toHaveBeenCalledTimes(1);
+    expect(api.scan).toHaveBeenCalledWith('file-77');
+    const [body] = api.machines.create.mock.calls[0];
+    expect(body).toMatchObject({ tpcExpiresOn: '2027-08-31', tpcSupplier: 'ABC Inspection', tpcCertificate: { tpcId: 'TPC-77', expiresOn: '2027-08-31', fileId: 'file-77' } });
+    // Retry after fixing the fleet number: the scanned file is reused, not uploaded again.
+    fireEvent.change(screen.getByLabelText(/Fleet No/), { target: { value: 'J901' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Machine' }));
+    await waitFor(() => expect(api.machines.create).toHaveBeenCalledTimes(2));
+    expect(api.files.upload).toHaveBeenCalledTimes(1);
+    expect(api.machines.create.mock.calls[1][0].tpcCertificate.fileId).toBe('file-77');
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith('Machine created with TPC certificate TPC-77'));
+  });
+
+  it('asks for TPC ID, expiry and file together, and only accepts PDF, PNG or JPEG', async () => {
+    renderScreen(<FleetPage />);
+    await screen.findByText('A-1');
+    fireEvent.click(screen.getByRole('button', { name: /add machine/i }));
+    await fillRequired();
+    fireEvent.change(screen.getByLabelText(/^TPC ID/), { target: { value: 'TPC-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Machine' }));
+    expect((await screen.findByText(/To save the certificate, also enter/)).textContent).toContain('TPC expiry, Certificate file');
+    fireEvent.change(screen.getByLabelText(/^TPC expiry/), { target: { value: '2027-01-31' } });
+    fireEvent.change(screen.getByLabelText(/Certificate file/), { target: { files: [pdfFile('tpc.docx', 'application/msword')] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create Machine' }));
+    expect(await screen.findByText('The certificate must be a PDF, PNG or JPEG.')).toBeTruthy();
+    expect(api.files.upload).not.toHaveBeenCalled();
+    expect(api.machines.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a machine without a certificate as before (no upload, no tpcCertificate)', async () => {
+    api.machines.create.mockResolvedValue(machineDto('9'));
+    renderScreen(<FleetPage />);
+    await screen.findByText('A-1');
+    fireEvent.click(screen.getByRole('button', { name: /add machine/i }));
+    await fillRequired();
+    fireEvent.click(screen.getByRole('button', { name: 'Create Machine' }));
+    await waitFor(() => expect(api.machines.create).toHaveBeenCalledTimes(1));
+    expect(api.machines.create.mock.calls[0][0].tpcCertificate).toBeUndefined();
+    expect(api.files.upload).not.toHaveBeenCalled();
+  });
+
+  it('lists every certificate of the fleet in the machine panel and adds a renewal', async () => {
+    api.licenses.list.mockResolvedValue({ items: [license('a', '1', { tpcId: 'TPC-A', createdAt: '2026-01-01T00:00:00.000Z' }), license('b', '1', { tpcId: 'TPC-B' })], total: 2 });
+    api.files.upload.mockResolvedValue({ id: 'file-r' });
+    api.licenses.create.mockResolvedValue(license('r', '1', { tpcId: 'TPC-R' }));
+    renderScreen(<FleetPage />);
+    fireEvent.click(await screen.findByText('A-1'));
+    const section = await screen.findByTestId('machine-tpc-certificates');
+    await waitFor(() => expect(section.textContent).toContain('TPC-A'));
+    expect(section.textContent).toMatch(/TPC-B\s*\(current\)/);
+    fireEvent.click(screen.getByRole('button', { name: /Add certificate/ }));
+    fireEvent.change(await screen.findByLabelText(/^TPC ID/), { target: { value: 'TPC-R' } });
+    fireEvent.change(screen.getByLabelText(/^Expiry date/), { target: { value: '2028-01-31' } });
+    fireEvent.change(screen.getByLabelText(/^Certificate file/), { target: { files: [pdfFile()] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.licenses.create).toHaveBeenCalledTimes(1));
+    expect(api.licenses.create.mock.calls[0][0]).toEqual({ machineId: '1', tpcId: 'TPC-R', expiresOn: '2028-01-31', fileId: 'file-r' });
+  });
+
+  it('hides Add certificate without machines.write', async () => {
+    useSessionStore.setState((s) => ({ session: s.session && { ...s.session, permissions: ['machines.read'] } }));
+    renderScreen(<FleetPage />);
+    fireEvent.click(await screen.findByText('A-1'));
+    await screen.findByTestId('machine-tpc-certificates');
+    expect(screen.queryByRole('button', { name: /Add certificate/ })).toBeNull();
+  });
+
+  it('exports the listed machines to CSV with the TPC ID of the current certificate', async () => {
+    api.licenses.list.mockResolvedValue({ items: [license('x', '1', { tpcId: 'TPC-X1' })], total: 1 });
+    renderScreen(<FleetPage />);
+    await screen.findByText('A-1');
+    await screen.findByRole('button', { name: /TPC-X1/ });
+    const trigger = screen.getByRole('button', { name: /Export/ });
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: /CSV/ }));
+    await waitFor(() => expect(api.saveBlob).toHaveBeenCalledTimes(1));
+    const [blob, name] = api.saveBlob.mock.calls[0] as [Blob, string];
+    expect(name).toMatch(/^fleet-\d{4}-\d{2}-\d{2}\.csv$/);
+    const lines = (await blob.text()).replace(/^\uFEFF/, '').trimEnd().split('\r\n');
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain('Fleet No,Asset No');
+    expect(lines[1]).toContain('TPC-X1');
+    expect(toasts.success).toHaveBeenCalledWith('Exported 2 machines to CSV');
   });
 
   it('creates a machine model through the models dialog', async () => {
