@@ -24,7 +24,7 @@ const fmt = (n: number) =>
 type NumField = 'quantity' | 'rate';
 
 const selectCls =
-  'h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50';
+  'h-9 w-full rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 px-2 text-sm shadow-sm disabled:cursor-not-allowed disabled:opacity-50';
 
 export function ServiceLineTable({ lines, onChange, readOnly = false }: ServiceLineTableProps) {
   // Raw text for numeric cells while typing, and validation messages. Invalid values are never stored.

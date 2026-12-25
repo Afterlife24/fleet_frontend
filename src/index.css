@@ -1,95 +1,146 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-
 @layer base {
   :root {
-    /* AxleOps brand — Indigo / violet SaaS palette */
-    --background: 0 0% 100%;
-    --foreground: 222 47% 13%;
+    /* AxleOps brand: indigo on a soft grey canvas with white surfaces */
+    --background: 220 23% 97%;          /* page canvas #f6f7f9 */
+    --foreground: 224 39% 12%;
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 13%;
+    --card-foreground: 224 39% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 13%;
-    --primary: 239 84% 67%;             /* Indigo #6366f1 */
+    --popover-foreground: 224 39% 12%;
+    --primary: 239 84% 63%;             /* Indigo #575cf0 */
     --primary-foreground: 0 0% 100%;
-    --secondary: 226 30% 95%;
-    --secondary-foreground: 222 47% 13%;
-    --muted: 226 20% 96%;
-    --muted-foreground: 222 12% 50%;
-    --accent: 239 84% 96%;              /* Light indigo tint */
-    --accent-foreground: 243 75% 45%;
+    --secondary: 220 18% 94%;
+    --secondary-foreground: 224 39% 16%;
+    --muted: 220 18% 95%;
+    --muted-foreground: 220 10% 44%;
+    --accent: 239 90% 97%;              /* light indigo tint for hovers and active items */
+    --accent-foreground: 243 70% 42%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 226 20% 88%;
-    --input: 226 20% 88%;
-    --ring: 239 84% 67%;                /* Indigo ring */
-    --chart-1: 239 84% 67%;            /* Indigo */
-    --chart-2: 258 90% 66%;            /* Violet */
-    --chart-3: 38 92% 50%;             /* Amber */
-    --chart-4: 0 72% 51%;              /* Red */
-    --chart-5: 160 70% 45%;            /* Teal */
-    --radius: 0.5rem;
+    --success: 152 62% 36%;
+    --warning: 35 92% 45%;
+    --border: 220 15% 90%;
+    --input: 220 14% 85%;
+    --ring: 239 84% 63%;
+    --chart-1: 239 84% 63%;
+    --chart-2: 258 90% 66%;
+    --chart-3: 38 92% 50%;
+    --chart-4: 0 72% 51%;
+    --chart-5: 160 70% 40%;
+    --radius: 0.625rem;
   }
   .dark {
-    /* Dark mode — deep slate background, indigo primary */
-    --background: 222 47% 8%;
-    --foreground: 210 20% 98%;
-    --card: 222 44% 11%;
-    --card-foreground: 210 20% 98%;
-    --popover: 222 44% 11%;
-    --popover-foreground: 210 20% 98%;
-    --primary: 239 84% 70%;             /* Indigo stays bright */
+    --background: 224 33% 7%;
+    --foreground: 210 20% 97%;
+    --card: 224 30% 10%;
+    --card-foreground: 210 20% 97%;
+    --popover: 224 30% 11%;
+    --popover-foreground: 210 20% 97%;
+    --primary: 239 84% 70%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 222 35% 16%;
-    --secondary-foreground: 210 20% 98%;
-    --muted: 222 35% 16%;
-    --muted-foreground: 215 16% 60%;
-    --accent: 222 35% 18%;
-    --accent-foreground: 239 84% 75%;
-    --destructive: 0 62% 45%;
+    --secondary: 223 25% 16%;
+    --secondary-foreground: 210 20% 97%;
+    --muted: 223 25% 15%;
+    --muted-foreground: 218 14% 62%;
+    --accent: 239 40% 20%;
+    --accent-foreground: 239 90% 82%;
+    --destructive: 0 62% 50%;
     --destructive-foreground: 0 0% 98%;
-    --border: 222 35% 20%;
-    --input: 222 35% 20%;
+    --success: 152 55% 45%;
+    --warning: 35 90% 55%;
+    --border: 223 22% 19%;
+    --input: 223 22% 24%;
     --ring: 239 84% 70%;
-    --chart-1: 239 84% 70%;            /* Indigo */
-    --chart-2: 258 90% 70%;            /* Violet */
-    --chart-3: 38 92% 55%;             /* Amber */
-    --chart-4: 0 72% 55%;              /* Red */
-    --chart-5: 160 70% 45%;            /* Teal */
+    --chart-1: 239 84% 70%;
+    --chart-2: 258 90% 70%;
+    --chart-3: 38 92% 55%;
+    --chart-4: 0 72% 55%;
+    --chart-5: 160 70% 45%;
   }
 }
-
 @layer base {
   * {
     @apply border-border;
   }
-  body {
-    @apply bg-background text-foreground antialiased;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
-  }
   html {
     scroll-behavior: smooth;
   }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, h4 {
+    @apply tracking-tight;
+  }
+  /* Numbers line up in tables and totals. */
+  td, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  ::selection {
+    background: hsl(var(--primary) / 0.18);
+  }
+  /* Keyboard users always see where they are. Mouse clicks do not show the ring (focus-visible). Inputs, selects and
+     the shadcn components draw their own ring. */
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [role='button']:focus-visible,
+  [role='tab']:focus-visible,
+  [role='menuitem']:focus-visible,
+  [tabindex]:not([tabindex='-1']):focus-visible {
+    outline: 2px solid hsl(var(--ring) / 0.7);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  /* Native selects and date inputs used across the app get the same field look as Input. */
+  select:not([class*='appearance-none']) {
+    @apply cursor-pointer;
+  }
+  input[type='date'],
+  input[type='datetime-local'] {
+    @apply cursor-text;
+  }
+  input[type='file'] {
+    @apply cursor-pointer text-sm;
+  }
+  input[type='file']::file-selector-button {
+    @apply mr-3 cursor-pointer rounded-md border border-input bg-card px-3 py-1.5 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-muted;
+  }
 }
-
-/* Custom scrollbar */
+@layer components {
+  /* A white surface on the grey canvas: cards, tables, panels. */
+  .surface {
+    @apply rounded-xl border border-border bg-card shadow-card;
+  }
+}
+/* Scrollbars: thin and quiet. */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
   background: hsl(var(--border));
-  border-radius: 4px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--muted-foreground));
+  background: hsl(var(--muted-foreground) / 0.5);
+  border: 3px solid transparent;
+  background-clip: content-box;
 }
-
-/* Smooth focus ring */
-*:focus-visible {
-  outline: none;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

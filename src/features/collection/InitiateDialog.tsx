@@ -2,10 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { FormField, FormSection } from '@/components/common/FormLayout';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ApiErrorNotice } from '@/components/common/ApiStatus';
 import { useSubmission } from '@/hooks/useApiResources';
+import { useFormShortcuts } from '@/lib/useFormShortcuts';
 import { useBookingsInvoices, useInitiateCollection, useOnHireBookings } from '@/hooks/api/useCollectionApi';
 import { collectionNoteFromDto, mqdFromDto, tpsFromDto, type DocMapContext } from '@/services/api/collectionMappers';
 import { browserOrgId } from '@/services/api/readAdapters';
@@ -111,9 +112,16 @@ export function InitiateDialog({ open, onOpenChange, preselectMachineId, presele
     }
   };
 
+  // Ctrl/Cmd+Enter initiates; reloading the tab with a half-filled form asks first.
+  useFormShortcuts({
+    open,
+    dirty: !result?.ok && (!!bookingId || invoiceId !== NO_INVOICE || !!remarks.trim()),
+    onSubmit: () => void handleSubmit(),
+  });
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Initiate Off-Hire / Collection</DialogTitle>
           <DialogDescription>Creates the collection note and linked documents for a booking that is On Hire.</DialogDescription>
@@ -126,40 +134,40 @@ export function InitiateDialog({ open, onOpenChange, preselectMachineId, presele
           <p className="text-sm text-muted-foreground">No bookings are currently On Hire, so there is nothing to collect.</p>
         ) : (
           <div className="min-w-0 space-y-4">
-            <div className="space-y-1">
-              <Label htmlFor="initiate-invoice">Quotation*</Label>
-              <Select value={invoiceId} onValueChange={pickInvoice} disabled={!!result?.ok}>
-                <SelectTrigger id="initiate-invoice" className="min-w-0 gap-2 text-left [&>span]:min-w-0 [&>span]:truncate">
-                  <SelectValue placeholder="Select a quotation" />
-                </SelectTrigger>
-                <SelectContent>
-                  {invoices.map((i) => (
-                    <SelectItem key={i.invoice.id} value={i.invoice.id}>{i.invoice.invoiceNo}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="initiate-booking">Booking*</Label>
-              <Select value={bookingId} onValueChange={pickBooking} disabled={!!result?.ok}>
-                <SelectTrigger id="initiate-booking" className="min-w-0 gap-2 text-left [&>span]:min-w-0 [&>span]:truncate">
-                  <SelectValue placeholder="Select an On Hire booking" />
-                </SelectTrigger>
-                <SelectContent>
-                  {bookings.map((b) => (
-                    <SelectItem key={b.id} value={b.id}>{bookingLabel(b)}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="initiate-date">Collection date*</Label>
-              <Input id="initiate-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={!!result?.ok} />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="initiate-remarks">Remarks</Label>
-              <Input id="initiate-remarks" value={remarks} onChange={(e) => setRemarks(e.target.value)} disabled={!!result?.ok} />
-            </div>
+            <FormSection step={1} title="What to collect" description="Pick the quotation first to narrow the bookings, or choose the On Hire booking directly." columns={1}>
+              <FormField label="Quotation" htmlFor="initiate-invoice" required>
+                <Select value={invoiceId} onValueChange={pickInvoice} disabled={!!result?.ok}>
+                  <SelectTrigger id="initiate-invoice" className="min-w-0 gap-2 text-left max-sm:h-11 [&>span]:min-w-0 [&>span]:truncate">
+                    <SelectValue placeholder="Select a quotation" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {invoices.map((i) => (
+                      <SelectItem key={i.invoice.id} value={i.invoice.id}>{i.invoice.invoiceNo}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+              <FormField label="Booking" htmlFor="initiate-booking" required>
+                <Select value={bookingId} onValueChange={pickBooking} disabled={!!result?.ok}>
+                  <SelectTrigger id="initiate-booking" className="min-w-0 gap-2 text-left max-sm:h-11 [&>span]:min-w-0 [&>span]:truncate">
+                    <SelectValue placeholder="Select an On Hire booking" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {bookings.map((b) => (
+                      <SelectItem key={b.id} value={b.id}>{bookingLabel(b)}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+            </FormSection>
+            <FormSection step={2} title="Schedule" description="The day the machine is picked up from the site." columns={2}>
+              <FormField label="Collection date" htmlFor="initiate-date" required>
+                <Input id="initiate-date" className="max-sm:h-11" type="date" value={date} onChange={(e) => setDate(e.target.value)} disabled={!!result?.ok} />
+              </FormField>
+              <FormField label="Remarks" htmlFor="initiate-remarks">
+                <Input id="initiate-remarks" className="max-sm:h-11" value={remarks} placeholder="e.g. Customer to clear access" onChange={(e) => setRemarks(e.target.value)} disabled={!!result?.ok} />
+              </FormField>
+            </FormSection>
           </div>
         )}
         {error != null && <ApiErrorNotice error={error} />}
@@ -180,10 +188,10 @@ export function InitiateDialog({ open, onOpenChange, preselectMachineId, presele
           </div>
         )}
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" className="max-sm:h-11 max-sm:w-full" onClick={() => onOpenChange(false)}>
             {result?.ok ? 'Close' : 'Cancel'}
           </Button>
-          <Button onClick={() => void handleSubmit()} disabled={!canSubmit}>
+          <Button className="max-sm:h-11 max-sm:w-full" onClick={() => void handleSubmit()} disabled={!canSubmit}>
             {initiate.isPending ? 'Initiating...' : 'Initiate'}
           </Button>
         </DialogFooter>

@@ -205,7 +205,7 @@ export function WorkshopPage() {
                 <SectionTitle>Parts Required</SectionTitle>
                 <div className="space-y-1.5">
                   {selected.partsRequired.map((part, i) => (
-                    <div key={i} className="flex items-center gap-2 rounded-md border border-border p-2.5 text-sm">
+                    <div key={i} className="flex items-center gap-2 rounded-lg border border-border p-2.5 text-sm">
                       <Package className="h-4 w-4 text-muted-foreground" />
                       <span className="text-foreground">{part}</span>
                     </div>

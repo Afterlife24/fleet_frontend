@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
-import { DataTable, type Column } from '@/components/tables/DataTable';
+import { DataTable, type Column, type QuickFilter } from '@/components/tables/DataTable';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/common/EmptyState';
@@ -19,6 +19,7 @@ import { PAYMENT_METHODS } from '@/constants/paymentMethods';
 import { Download, ArrowLeft, FileText, Trash2 } from 'lucide-react';
 import { ValueSelect } from '@/components/common/ValueSelect';
 import { toastSuccess, toastError } from '@/lib/toast-helper';
+import { confirmAction } from '@/lib/confirm';
 import { CompanyProfileWarning } from '@/components/common/CompanyProfileWarning';
 import { useCompanyProfile } from '@/hooks/useApiResources';
 
@@ -37,6 +38,13 @@ const TERMS = (lessor: string, customer: string) => [
   `${customer || 'The customer'} shall settle invoices within the agreed payment period.`,
   `${lessor} may take lawful steps to recover its equipment in the event of non-payment or material breach.`,
   `Both parties agree to comply with applicable laws and regulations of the United Arab Emirates.`,
+];
+
+/** Status chips above the agreement list. */
+const AGREEMENT_FILTERS: QuickFilter<HireAgreement>[] = [
+  { label: 'Draft', test: (r) => r.status === 'Draft' },
+  { label: 'Active', test: (r) => r.status === 'Active' },
+  { label: 'Cancelled', test: (r) => r.status === 'Cancelled' },
 ];
 
 /** Hire Agreement screen. Reads and writes `/api/v1/hire-agreements`; totals and snapshots come from the server. */
@@ -174,12 +182,16 @@ function HireAgreementScreen() {
   };
 
   /** Agreements are cancelled, never deleted. Planner bookings that still reference one block the cancel. */
-  const handleCancel = (rec: HireAgreement) => {
+  const handleCancel = async (rec: HireAgreement) => {
     const refs = findAllocationsForAgreement(rec.id);
     if (refs.length > 0) {
       toastError(new HireAgreementInUseError(refs).message);
       return;
     }
+    if (!(await confirmAction({
+      title: `Cancel agreement ${rec.agreementNo}?`, tone: 'danger', confirmLabel: 'Cancel agreement', cancelLabel: 'Keep it',
+      description: 'Agreements are cancelled, never deleted. A cancelled agreement cannot be used for bookings or invoices.',
+    }))) return;
     updateMutation.mutate(
       { id: rec.id, rowVersion: rec.rowVersion ?? 0, patch: { status: 'Cancelled' } },
       {
@@ -206,7 +218,7 @@ function HireAgreementScreen() {
       render: (r) => (
         <div className="flex gap-1">
           <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={(e) => { e.stopPropagation(); openEdit(r); }}>Edit</Button>
-          <Button size="sm" variant="outline" className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700" title="Cancel agreement" disabled={r.status === 'Cancelled'} onClick={(e) => { e.stopPropagation(); handleCancel(r); }}>
+          <Button size="sm" variant="outline" className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700" title="Cancel agreement" disabled={r.status === 'Cancelled'} onClick={(e) => { e.stopPropagation(); void handleCancel(r); }}>
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
         </div>
@@ -232,6 +244,7 @@ function HireAgreementScreen() {
             initialSort={{ key: 'agreementNo', direction: 'desc' }}
             onRowClick={(r) => openEdit(r)}
             rowKey={(r) => r.id}
+            quickFilters={AGREEMENT_FILTERS}
             pageSize={10}
             emptyMessage="No hire agreements yet. Create a quotation in CRM: its hire agreement is created with it."
           />

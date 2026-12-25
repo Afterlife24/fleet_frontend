@@ -1,11 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Download, Paperclip, Plus } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
-import { DataTable, type Column } from '@/components/tables/DataTable';
+import { DataTable, type Column, type QuickFilter } from '@/components/tables/DataTable';
+import { useOpenOnParam } from '@/lib/useOpenOnParam';
+import { confirmDiscard, useFormShortcuts } from '@/lib/useFormShortcuts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { FormField, FormSection } from '@/components/common/FormLayout';
+import { SELECT_CLASS, invalid } from '@/components/common/formClasses';
 import { LoadingState } from '@/components/common/EmptyState';
 import { ApiErrorNotice, ApiSessionGate, describeApiError, errorText } from '@/components/common/ApiStatus';
 import {
@@ -53,6 +57,17 @@ function AttachmentButton({ lpo }: { lpo: CustomerLpoDto }) {
 }
 
 
+/** Days from today (local date) to an ISO date; negative when it is in the past. */
+function daysUntil(iso: string): number {
+  const today = new Date();
+  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((Date.parse(iso.slice(0, 10)) - start) / 86_400_000);
+}
+const QUICK_FILTERS: QuickFilter<CustomerLpoDto>[] = [
+  { label: 'Expiring in 30 days', test: (r) => !!r.validUntil && daysUntil(r.validUntil) >= 0 && daysUntil(r.validUntil) <= 30 },
+  { label: 'Without file', test: (r) => !r.fileId },
+];
+
 /** Customer LPO page. Lists, creates and edits LPOs through `/api/v1/customer-lpos`; waits for the API session. */
 export function LpoPage() {
   return (
@@ -67,6 +82,8 @@ function LpoScreen() {
   const crm = useCrmData();
   const [editing, setEditing] = useState<CustomerLpoDto | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  // "+ New" and the command palette open the form with ?new=1.
+  useOpenOnParam(() => { setEditing(null); setFormOpen(true); });
 
   const quotationNo = new Map((crm.data?.quotations ?? []).map((q) => [q.id, q.number]));
   const customerName = new Map((crm.data?.quotations ?? []).map((q) => [q.id, q.customerName]));
@@ -99,6 +116,8 @@ function LpoScreen() {
           searchKeys={['lpoNo']}
           onRowClick={(r) => { setEditing(r); setFormOpen(true); }}
           rowKey={(r) => r.id}
+          activeRowKey={formOpen ? editing?.id ?? null : null}
+          quickFilters={QUICK_FILTERS}
           pageSize={10}
           emptyMessage="No LPOs yet. Click 'New LPO' to add one."
         />
@@ -123,18 +142,21 @@ function LpoFormDialog({ open, editing, onClose }: { open: boolean; editing: Cus
   const [rowVersion, setRowVersion] = useState(0);
   const [saving, setSaving] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const [initial, setInitial] = useState<FormState>(EMPTY);
 
   useEffect(() => {
     if (!open) return;
     setError(null); setFile(null); setUploadedFileId(null);
     if (editing) {
-      setForm({
+      const start: FormState = {
         quotationId: editing.quotationId, hireAgreementId: editing.hireAgreementId ?? '', lpoNo: editing.lpoNo,
         receivedOn: editing.receivedOn, validUntil: editing.validUntil ?? '', amount: editing.amount ?? '', notes: editing.notes ?? '',
-      });
+      };
+      setForm(start); setInitial(start);
       setRowVersion(editing.rowVersion);
     } else {
-      setForm({ ...EMPTY, receivedOn: new Date().toISOString().slice(0, 10) });
+      const start: FormState = { ...EMPTY, receivedOn: new Date().toISOString().slice(0, 10) };
+      setForm(start); setInitial(start);
     }
   }, [open, editing]);
 
@@ -144,6 +166,11 @@ function LpoFormDialog({ open, editing, onClose }: { open: boolean; editing: Cus
   const agreements = (crm.data?.agreements ?? []).filter((a) => a.quotationId === form.quotationId && a.status !== 'Cancelled');
   const valid = form.quotationId && form.lpoNo.trim() && form.receivedOn;
   const fieldErrors = error ? describeApiError(error).fieldErrors : {};
+
+  const dirty = !!file || (Object.keys(form) as (keyof FormState)[]).some((k) => form[k] !== initial[k]);
+  // Ctrl/Cmd+Enter saves; closing with unsaved changes asks first.
+  useFormShortcuts({ open, dirty, onSubmit: () => { if (valid && !saving) void save(); } });
+  const requestClose = () => { void confirmDiscard(dirty).then((ok) => { if (ok) onClose(); }); };
 
   /** Uploads once, then waits for the scan to finish. The file can only be attached when it is Clean. */
   const ensureCleanFile = async (): Promise<string | null> => {
@@ -204,65 +231,80 @@ function LpoFormDialog({ open, editing, onClose }: { open: boolean; editing: Cus
     }
   };
 
-  const selectClass = 'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm';
+  const optionalPill = <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Optional</span>;
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+    <Dialog open={open} onOpenChange={(o) => !o && requestClose()}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
-        <DialogHeader><DialogTitle>{isEdit ? `Edit LPO ${editing?.lpoNo}` : 'New LPO'}</DialogTitle></DialogHeader>
+        <DialogHeader>
+          <DialogTitle>{isEdit ? `Edit LPO ${editing?.lpoNo}` : 'New LPO'}</DialogTitle>
+          <DialogDescription>
+            {isEdit
+              ? 'Update the purchase order details. Fields marked * are required.'
+              : 'Record a purchase order received from a customer. Fields marked * are required.'}
+          </DialogDescription>
+        </DialogHeader>
         <div className="space-y-4">
           {error != null && <ApiErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1 sm:col-span-2">
-              <label htmlFor="lpo-quotation" className="text-xs font-medium text-muted-foreground">Quotation <span className="text-rose-500">*</span></label>
-              <select id="lpo-quotation" className={selectClass} value={form.quotationId} disabled={isEdit} onChange={(e) => { set('quotationId', e.target.value); set('hireAgreementId', ''); }}>
+
+          <FormSection step={1} title="Linked records" description="The quotation this LPO answers and, if known, its hire agreement." columns={1}>
+            <FormField
+              label="Quotation" htmlFor="lpo-quotation" required error={fieldErrors.quotationId}
+              hint={isEdit ? 'The quotation cannot be changed once the LPO exists.' : undefined}
+            >
+              <select
+                id="lpo-quotation" className={`${SELECT_CLASS} ${invalid(fieldErrors.quotationId)}`} value={form.quotationId} disabled={isEdit}
+                onChange={(e) => { set('quotationId', e.target.value); set('hireAgreementId', ''); }}
+              >
                 <option value="">Select a quotation</option>
                 {quotations.map((q) => <option key={q.id} value={q.id}>{q.number} · {q.customerName}</option>)}
               </select>
-              {fieldErrors.quotationId && <p className="text-xs text-rose-500">{fieldErrors.quotationId}</p>}
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <label htmlFor="lpo-agreement" className="text-xs font-medium text-muted-foreground">Hire agreement (optional)</label>
-              <select id="lpo-agreement" className={selectClass} value={form.hireAgreementId} onChange={(e) => set('hireAgreementId', e.target.value)}>
+            </FormField>
+            <FormField label="Hire agreement (optional)" htmlFor="lpo-agreement" hint={form.quotationId ? undefined : 'Choose a quotation first to list its agreements.'}>
+              <select id="lpo-agreement" className={SELECT_CLASS} value={form.hireAgreementId} onChange={(e) => set('hireAgreementId', e.target.value)}>
                 <option value="">None</option>
                 {agreements.map((a) => <option key={a.id} value={a.id}>{a.agreementNo}</option>)}
               </select>
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="lpo-no" className="text-xs font-medium text-muted-foreground">LPO number <span className="text-rose-500">*</span></label>
-              <Input id="lpo-no" value={form.lpoNo} onChange={(e) => set('lpoNo', e.target.value)} />
-              {fieldErrors.lpoNo && <p className="text-xs text-rose-500">{fieldErrors.lpoNo}</p>}
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="lpo-amount" className="text-xs font-medium text-muted-foreground">Amount</label>
-              <Input id="lpo-amount" type="number" min={0} value={form.amount} onChange={(e) => set('amount', e.target.value)} />
-              {fieldErrors.amount && <p className="text-xs text-rose-500">{fieldErrors.amount}</p>}
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="lpo-received" className="text-xs font-medium text-muted-foreground">Received on <span className="text-rose-500">*</span></label>
+            </FormField>
+          </FormSection>
+
+          <FormSection step={2} title="LPO details" description="The number, value and dates printed on the customer's purchase order." columns={2}>
+            <FormField label="LPO number" htmlFor="lpo-no" required error={fieldErrors.lpoNo}>
+              <Input id="lpo-no" value={form.lpoNo} placeholder="e.g. PO-4512" className={invalid(fieldErrors.lpoNo)} onChange={(e) => set('lpoNo', e.target.value)} />
+            </FormField>
+            <FormField label="Amount" htmlFor="lpo-amount" error={fieldErrors.amount}>
+              <Input id="lpo-amount" type="number" min={0} value={form.amount} placeholder="0.00" className={invalid(fieldErrors.amount)} onChange={(e) => set('amount', e.target.value)} />
+            </FormField>
+            <FormField label="Received on" htmlFor="lpo-received" required>
               <Input id="lpo-received" type="date" value={form.receivedOn} onChange={(e) => set('receivedOn', e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="lpo-valid" className="text-xs font-medium text-muted-foreground">Valid until</label>
+            </FormField>
+            <FormField label="Valid until" htmlFor="lpo-valid">
               <Input id="lpo-valid" type="date" value={form.validUntil} onChange={(e) => set('validUntil', e.target.value)} />
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <label htmlFor="lpo-file" className="text-xs font-medium text-muted-foreground">LPO file (optional, PDF, PNG or JPEG)</label>
-              <input id="lpo-file" type="file" accept="application/pdf,image/png,image/jpeg" className="text-sm" onChange={(e) => { setFile(e.target.files?.[0] ?? null); setUploadedFileId(null); }} />
+            </FormField>
+          </FormSection>
+
+          <FormSection step={3} title="Attachment and notes" description="A scan of the signed LPO and anything worth remembering." columns={1} aside={optionalPill}>
+            <FormField label="LPO file (optional, PDF, PNG or JPEG)" htmlFor="lpo-file">
+              <div className="rounded-lg border border-dashed border-input bg-muted/30 px-3 py-2.5">
+                <input
+                  id="lpo-file" type="file" accept="application/pdf,image/png,image/jpeg"
+                  className="block w-full min-w-0 text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-primary/15"
+                  onChange={(e) => { setFile(e.target.files?.[0] ?? null); setUploadedFileId(null); }}
+                />
+              </div>
               {isEdit && editing?.fileId && !file && (
                 <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
                   <Paperclip className="h-3 w-3" /> Attached: <span className="font-medium text-foreground">{attachmentName(editing)}</span>. Choose another file to replace it.
                 </p>
               )}
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <label htmlFor="lpo-notes" className="text-xs font-medium text-muted-foreground">Notes</label>
-              <Textarea id="lpo-notes" value={form.notes} onChange={(e) => set('notes', e.target.value)} />
-            </div>
-          </div>
+            </FormField>
+            <FormField label="Notes" htmlFor="lpo-notes">
+              <Textarea id="lpo-notes" value={form.notes} placeholder="e.g. Partial LPO, balance to follow" onChange={(e) => set('notes', e.target.value)} />
+            </FormField>
+          </FormSection>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="outline" onClick={requestClose}>Cancel</Button>
           <Button type="button" disabled={!valid || saving} onClick={() => void save()}>{saving ? 'Saving...' : isEdit ? 'Save Changes' : 'Create LPO'}</Button>
         </DialogFooter>
       </DialogContent>

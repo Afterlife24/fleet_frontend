@@ -3,7 +3,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormField as RhfField } from '@/components/ui/form';
+import { FormField } from '@/components/common/FormLayout';
+import { invalid } from '@/components/common/formClasses';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useAssignTechnician, useTechnicians } from '@/hooks/useQueries';
 import { toastSuccess, toastError } from '@/lib/toast-helper';
@@ -63,33 +65,31 @@ export function AssignTechnicianDialog({ open, onClose, job }: AssignTechnicianD
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField control={form.control} name="technicianId" render={({ field }) => (
-              <FormItem>
-                <FormLabel>Technician</FormLabel>
+            <RhfField control={form.control} name="technicianId" render={({ field, fieldState }) => (
+              <FormField label="Technician" htmlFor="assign-technician" required error={fieldState.error?.message}
+                hint="The technician who will carry out the work.">
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
-                  <FormControl><SelectTrigger><SelectValue placeholder="Select technician" /></SelectTrigger></FormControl>
+                  <SelectTrigger id="assign-technician" className={invalid(fieldState.error)}><SelectValue placeholder="Select technician" /></SelectTrigger>
                   <SelectContent>
                     {technicians?.map(t => (
                       <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <FormMessage />
-              </FormItem>
+              </FormField>
             )} />
-            <FormField control={form.control} name="bayId" render={({ field }) => (
-              <FormItem>
-                <FormLabel>Bay (Optional)</FormLabel>
+            <RhfField control={form.control} name="bayId" render={({ field, fieldState }) => (
+              <FormField label="Bay (Optional)" htmlFor="assign-bay" error={fieldState.error?.message}
+                hint="Leave empty if the bay is not decided yet.">
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
-                  <FormControl><SelectTrigger><SelectValue placeholder="Select bay" /></SelectTrigger></FormControl>
+                  <SelectTrigger id="assign-bay"><SelectValue placeholder="Select bay" /></SelectTrigger>
                   <SelectContent>
                     {bays.map(bay => (
                       <SelectItem key={bay} value={bay}>{bay}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <FormMessage />
-              </FormItem>
+              </FormField>
             )} />
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

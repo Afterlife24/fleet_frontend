@@ -55,7 +55,7 @@ function ReturnIntakeList() {
     <Card className="p-4" data-testid="return-intake-section">
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <ClipboardCheck className="h-4 w-4 text-sky-600" />
+          <ClipboardCheck className="h-4 w-4 text-primary" />
           <h3 className="text-sm font-semibold">Return Intake (from Gate IN)</h3>
         </div>
         <span className="text-xs text-muted-foreground">{openCount} need attention</span>
@@ -292,7 +292,7 @@ export function ReturnIntakePanel({ id, onClose }: PanelProps) {
                 {items.map((r) => {
                   const a = answers[r.itemKey] ?? { result: r.result, notes: r.notes ?? '' };
                   return (
-                    <div key={r.itemKey} data-testid={`item-${r.itemKey}`} className={cn('rounded-lg border p-2.5', a.result === 'Fail' && 'border-rose-300 bg-rose-50/50')}>
+                    <div key={r.itemKey} data-testid={`item-${r.itemKey}`} className={cn('rounded-lg border p-2.5', a.result === 'Fail' && 'border-rose-300 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/40')}>
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="min-w-0 flex-1 text-sm">
                           {r.question}
@@ -340,7 +340,7 @@ export function ReturnIntakePanel({ id, onClose }: PanelProps) {
             <p role="status" className="text-xs text-rose-700">A Fail on a required or critical item fails the intake and blocks the machine.</p>
           )}
 
-          <div className="space-y-2 rounded-md border p-3">
+          <div className="space-y-2 rounded-xl border border-border bg-card p-3 shadow-card">
             <h4 className="flex items-center gap-1 text-sm font-semibold"><Camera className="h-4 w-4" />Evidence photos</h4>
             {(evidence.data ?? []).length > 0 && (
               <ul className="list-disc pl-5 text-sm">
@@ -361,7 +361,7 @@ export function ReturnIntakePanel({ id, onClose }: PanelProps) {
           </div>
 
           {canRelease && holdIsActive(insp) && (
-            <div className="space-y-2 rounded-md border border-sky-200 bg-sky-50/50 p-3" data-testid="release-hold">
+            <div className="space-y-2 rounded-md border border-sky-200 dark:border-sky-800 bg-sky-50/50 dark:bg-sky-950/40 p-3" data-testid="release-hold">
               <h4 className="flex items-center gap-1 text-sm font-semibold"><ShieldCheck className="h-4 w-4" />Release intake hold</h4>
               <p className="text-xs text-muted-foreground">
                 {insp.status === 'Failed'

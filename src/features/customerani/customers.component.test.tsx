@@ -141,7 +141,7 @@ describe('CRM create picks an existing API customer', () => {
     fireEvent.change(screen.getByLabelText('Fleet'), { target: { value: 'm-1' } });
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-10' } });
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-03-09' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create quotation' }));
 
     await waitFor(() => expect(toasts.success).toHaveBeenCalled());
     const [body, submissionId] = api.quotations.create.mock.calls[0];
@@ -164,7 +164,7 @@ describe('CRM create picks an existing API customer', () => {
     fireEvent.change(screen.getByLabelText('Fleet'), { target: { value: 'm-1' } });
     fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-12-10' } });
     fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2027-03-09' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create quotation' }));
 
     const err = await screen.findByTestId('api-error');
     expect(err.textContent).toContain('Customer is not in your branch scope');

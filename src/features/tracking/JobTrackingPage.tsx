@@ -89,7 +89,7 @@ function TransportTracking() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search jobs…"
-              className="h-9 w-full rounded-md border border-input bg-transparent pl-8 pr-2 text-sm"
+              className="h-9 w-full rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 pl-8 pr-2 text-sm"
             />
           </div>
         </div>
@@ -179,7 +179,7 @@ function WorkshopTracking() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search jobs…"
-              className="h-9 w-full rounded-md border border-input bg-transparent pl-8 pr-2 text-sm"
+              className="h-9 w-full rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 pl-8 pr-2 text-sm"
             />
           </div>
         </div>
@@ -247,7 +247,7 @@ function WorkshopTracking() {
 
 function Detail({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="flex items-start gap-2 rounded-lg border border-border p-3">
+    <div className="flex items-start gap-2 rounded-xl border border-border bg-card p-3 shadow-card">
       <span className="mt-0.5 text-muted-foreground">{icon}</span>
       <div className="min-w-0">
         <p className="text-xs text-muted-foreground">{label}</p>

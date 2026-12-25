@@ -87,7 +87,7 @@ describe('Gate page (API)', () => {
     fireEvent.click(await screen.findByText('GP-2026-0002'));
     expect(await screen.findByText('Gate Entry Details (REF-06)')).toBeTruthy();
     expect(screen.getByText('Driver 2', { selector: 'dd' })).toBeTruthy();
-    expect(screen.getByText('Customer return (in)', { selector: 'span.rounded-md.bg-muted' })).toBeTruthy();
+    expect(screen.getByText('Customer return (in)', { selector: 'span.rounded-lg.bg-muted' })).toBeTruthy();
     expect(screen.getByTestId('gate-qr-fleet').textContent).toBe('F-2');
     expect(screen.getByTestId('gate-qr-payload').textContent).toContain('GP-2026-0002');
   });

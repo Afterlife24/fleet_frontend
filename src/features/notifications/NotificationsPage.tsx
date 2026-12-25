@@ -89,7 +89,7 @@ export function NotificationsPage() {
                   onClick={() => { if (n.actionUrl) navigate(n.actionUrl); }}
                   className={cn(
                     'flex w-full items-start gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/30',
-                    unread && 'bg-sky-50/40 dark:bg-sky-950/20'
+                    unread && 'bg-primary/[0.04]'
                   )}
                 >
                   <Icon className={cn('mt-0.5 h-5 w-5 shrink-0', COLORS[n.type])} />
@@ -104,7 +104,7 @@ export function NotificationsPage() {
                         {n.category}
                       </span>
                       <StatusBadge status={n.priority} size="sm" />
-                      {unread && <span className="flex items-center gap-0.5 text-xs text-sky-600 dark:text-sky-400"><span className="h-1.5 w-1.5 rounded-full bg-sky-500" />Unread</span>}
+                      {unread && <span className="flex items-center gap-0.5 text-xs font-medium text-primary"><span className="h-1.5 w-1.5 rounded-full bg-primary" />Unread</span>}
                     </div>
                   </div>
                 </button>

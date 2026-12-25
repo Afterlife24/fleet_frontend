@@ -157,12 +157,12 @@ export function FleetMapPage() {
           <Forklift className="h-4 w-4 text-muted-foreground" />
           <strong>{machines.length}</strong> machines total
         </span>
-        <span className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-emerald-800">
+        <span className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-emerald-800 dark:text-emerald-300">
           <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
           <strong>{inYardCount}</strong> in yard
         </span>
-        <span className="inline-flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-sky-800">
-          <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
+        <span className="inline-flex items-center gap-2 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 px-3 py-1.5 text-sky-800 dark:text-sky-300">
+          <span className="h-2.5 w-2.5 rounded-full bg-primary" />
           <strong>{onSiteCount}</strong> out on site
         </span>
       </div>

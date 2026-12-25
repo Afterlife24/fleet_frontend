@@ -71,7 +71,7 @@ export function ColorLegend() {
   
   return (
     <div className="flex flex-wrap items-center gap-4 text-xs">
-      <h4 className="w-full text-sm font-semibold text-gray-700 mb-1">Color Legend:</h4>
+      <h4 className="w-full text-sm font-semibold text-foreground mb-1">Color Legend:</h4>
       {mainColors.map((key) => {
         return (
           <div key={key} className="flex items-center gap-2">
@@ -79,7 +79,7 @@ export function ColorLegend() {
               className="w-6 h-6 rounded border border-gray-300"
               style={{ backgroundColor: PLANNER_COLORS[key] }}
             />
-            <span className="text-gray-600">{getColorName(key)}</span>
+            <span className="text-muted-foreground">{getColorName(key)}</span>
           </div>
         );
       })}

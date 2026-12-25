@@ -1,13 +1,13 @@
 import { useRef, useState } from 'react';
-import { useForm, type FieldErrors, type Resolver } from 'react-hook-form';
+import { Controller, useForm, type FieldErrors, type Resolver } from 'react-hook-form';
 import * as z from 'zod';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Card } from '@/components/ui/card';
+import { FormField, FormSection } from '@/components/common/FormLayout';
+import { invalid } from '@/components/common/formClasses';
 import { useFleetMachines, useSubmission } from '@/hooks/useApiResources';
 import { useCreateTransportJobApi } from '@/hooks/api/useTransportApi';
 import { ApiErrorNotice, describeApiError } from '@/components/common/ApiStatus';
@@ -126,9 +126,37 @@ export function TransportJobDialog({ open, onClose }: TransportJobDialogProps) {
       submitting.current = false;
     }
   };
+  const errors = form.formState.errors;
+  // Labels keep the "Name*" text of REF-13; the * is shown in red like the other forms.
+  const req = (label: string) => <>{label}<span className="ml-0.5 text-rose-500">*</span></>;
+  const text = (
+    name: keyof TransportJobFormData, label: string,
+    opts: { type?: string; placeholder?: string; min?: number; className?: string } = {},
+  ) => (
+    <FormField label={req(label)} htmlFor={`tj-${name}`} error={errors[name]?.message} className={opts.className}>
+      <Input
+        id={`tj-${name}`} type={opts.type ?? 'text'} placeholder={opts.placeholder} min={opts.min}
+        className={invalid(errors[name])} {...form.register(name)}
+      />
+    </FormField>
+  );
+  const select = (
+    name: 'shift' | 'fleet' | 'transport' | 'type' | 'sales', label: string,
+    items: { value: string; label: React.ReactNode }[], placeholder?: string, className?: string,
+  ) => (
+    <FormField label={req(label)} htmlFor={`tj-${name}`} error={errors[name]?.message} className={className}>
+      <Controller control={form.control} name={name} render={({ field }) => (
+        <Select onValueChange={field.onChange} defaultValue={field.value as string | undefined}>
+          <SelectTrigger id={`tj-${name}`} className={invalid(errors[name])}><SelectValue placeholder={placeholder} /></SelectTrigger>
+          <SelectContent>{items.map((i) => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent>
+        </Select>
+      )} />
+    </FormField>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Transport Schedule (REF-13)</DialogTitle>
           <DialogDescription>
@@ -136,225 +164,53 @@ export function TransportJobDialog({ open, onClose }: TransportJobDialogProps) {
           </DialogDescription>
         </DialogHeader>
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          {/* ── HEADER — 4 fields (REF-13) ── */}
+          <FormSection step={1} title="Schedule Header" description="Who planned the schedule, for which day and shift, and the team running it." columns={2}>
+            {text('plannerName', 'Planner Name', { placeholder: 'e.g. Prashanth' })}
+            {text('date', 'Date', { type: 'date' })}
+            {select('shift', 'Shift', [{ value: 'Morning', label: 'Morning' }, { value: 'Evening', label: 'Evening' }])}
+            {text('transportTeam', 'Transport Team', { placeholder: 'e.g. MT 4 - RACHHPAL' })}
+          </FormSection>
 
-            {/* ── HEADER — 4 fields (REF-13) ── */}
-            <Card className="p-4 bg-muted/30">
-              <h3 className="text-sm font-semibold mb-3">Schedule Header</h3>
-              <div className="grid grid-cols-2 gap-4">
-                {/* Planner Name */}
-                <FormField control={form.control} name="plannerName" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Planner Name*</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. Prashanth" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+          {/* ── TRANSPORT RECORD — 11 fields (REF-13) ── */}
+          <FormSection step={2} title="Machine and route" description="The machine to move, where from and to, the vehicle and the job type." columns={3}>
+            {text('srNo', 'Sr. No', { type: 'number', min: 1, placeholder: '1' })}
+            {select(
+              'fleet', 'Fleet (Fleet No.)',
+              (machines ?? []).map((m) => ({ value: m.id, label: <>{m.fleetNo || m.assetNumber} — {m.make} {m.model}</> })),
+              'Select fleet number', 'sm:col-span-2',
+            )}
+            {text('from', 'From', { placeholder: 'e.g. AUH Yard' })}
+            {text('to', 'To', { placeholder: 'e.g. JiuJitsu Arena' })}
+            {select('transport', 'Transport', transportTeams.map((t) => ({ value: t, label: t })), 'e.g. MT 4 [S]')}
+            {select('type', 'Type', [
+              { value: 'D', label: 'D — Delivery' },
+              { value: 'T', label: 'T — Transfer' },
+              { value: 'O', label: 'O — Other' },
+              { value: 'T2', label: 'T2 — Transfer 2' },
+            ])}
+          </FormSection>
 
-                {/* Date */}
-                <FormField control={form.control} name="date" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Date*</FormLabel>
-                    <FormControl><Input type="date" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+          <FormSection step={3} title="Client and timing" description="The site contact, the sales rep, the client and when the truck is due." columns={2}>
+            {text('contact', 'Contact', { placeholder: 'e.g. Mohammed / +971 50 123' })}
+            {select('sales', 'Sales', TRANSPORT_SALES.map((r) => ({ value: r, label: r })), 'Rep code')}
+            {text('client', 'Client', { placeholder: 'e.g. Katch Events' })}
+            {text('time', 'Time', { type: 'time' })}
+            {/* Remarks */}
+            <FormField label="Remarks" htmlFor="tj-remarks" full error={errors.remarks?.message}>
+              <Textarea id="tj-remarks" placeholder="e.g. TBC, Transfer, special instructions..." rows={2} {...form.register('remarks')} />
+            </FormField>
+          </FormSection>
 
-                {/* Shift */}
-                <FormField control={form.control} name="shift" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Shift*</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="Morning">Morning</SelectItem>
-                        <SelectItem value="Evening">Evening</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* Transport Team */}
-                <FormField control={form.control} name="transportTeam" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Transport Team*</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. MT 4 - RACHHPAL" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
-            </Card>
-
-            {/* ── TRANSPORT RECORD — 11 fields (REF-13) ── */}
-            <Card className="p-4 bg-sky-50 dark:bg-sky-950/20 border-sky-200">
-              <h3 className="text-sm font-semibold text-sky-900 dark:text-sky-100 mb-3">Transport Job</h3>
-              <div className="grid grid-cols-3 gap-4">
-
-                {/* Sr. No */}
-                <FormField control={form.control} name="srNo" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Sr. No*</FormLabel>
-                    <FormControl>
-                      <Input type="number" min={1} placeholder="1" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* Fleet */}
-                <FormField control={form.control} name="fleet" render={({ field }) => (
-                  <FormItem className="col-span-2">
-                    <FormLabel>Fleet (Fleet No.)*</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger><SelectValue placeholder="Select fleet number" /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {machines?.map(m => (
-                          <SelectItem key={m.id} value={m.id}>
-                            {m.fleetNo || m.assetNumber} — {m.make} {m.model}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* From */}
-                <FormField control={form.control} name="from" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>From*</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. AUH Yard" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* To */}
-                <FormField control={form.control} name="to" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>To*</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. JiuJitsu Arena" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* Transport vehicle */}
-                <FormField control={form.control} name="transport" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Transport*</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger><SelectValue placeholder="e.g. MT 4 [S]" /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {transportTeams.map(t => (
-                          <SelectItem key={t} value={t}>{t}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* Type D/T/O/T2 */}
-                <FormField control={form.control} name="type" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Type*</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="D">D — Delivery</SelectItem>
-                        <SelectItem value="T">T — Transfer</SelectItem>
-                        <SelectItem value="O">O — Other</SelectItem>
-                        <SelectItem value="T2">T2 — Transfer 2</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* Contact */}
-                <FormField control={form.control} name="contact" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Contact*</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. Mohammed / +971 50 123" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* Sales rep */}
-                <FormField control={form.control} name="sales" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Sales*</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue placeholder="Rep code" /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        {TRANSPORT_SALES.map(r => (
-                          <SelectItem key={r} value={r}>{r}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* Client */}
-                <FormField control={form.control} name="client" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Client*</FormLabel>
-                    <FormControl>
-                      <Input placeholder="e.g. Katch Events" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-
-                {/* Time */}
-                <FormField control={form.control} name="time" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Time*</FormLabel>
-                    <FormControl>
-                      <Input type="time" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
-
-              {/* Remarks */}
-              <FormField control={form.control} name="remarks" render={({ field }) => (
-                <FormItem className="mt-4">
-                  <FormLabel>Remarks</FormLabel>
-                  <FormControl>
-                    <Textarea placeholder="e.g. TBC, Transfer, special instructions..." rows={2} {...field} />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-            </Card>
-
-            {error != null && <ApiErrorNotice error={error} />}
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-              <Button type="submit" disabled={createMutation.isPending || form.formState.isSubmitting}>
-                {createMutation.isPending ? 'Creating...' : 'Create Transport Job'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+          {error != null && <ApiErrorNotice error={error} />}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={createMutation.isPending || form.formState.isSubmitting}>
+              {createMutation.isPending ? 'Creating...' : 'Create Transport Job'}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

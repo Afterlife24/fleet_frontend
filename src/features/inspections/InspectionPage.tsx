@@ -218,7 +218,7 @@ function InspectionDetail({ inspection }: { inspection: Inspection }) {
                 const Icon = RESULT_ICONS[item.result];
                 return (
                   <div key={item.id} className={cn(
-                    'flex items-start gap-3 rounded-lg border p-3',
+                    'flex items-start gap-3 rounded-xl border border-border bg-card p-3 shadow-card',
                     item.result === 'Fail' ? 'border-rose-200 bg-rose-50/50 dark:border-rose-800 dark:bg-rose-950/20' : 'border-border'
                   )}>
                     <Icon className={cn('mt-0.5 h-4 w-4 shrink-0', RESULT_COLORS[item.result])} />
@@ -243,7 +243,7 @@ function InspectionDetail({ inspection }: { inspection: Inspection }) {
       {inspection.notes && (
         <>
           <SectionTitle>Notes</SectionTitle>
-          <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">{inspection.notes}</p>
+          <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">{inspection.notes}</p>
         </>
       )}
 

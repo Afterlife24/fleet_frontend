@@ -8,9 +8,9 @@ interface InfoRowProps {
 
 export function InfoRow({ label, value, className }: InfoRowProps) {
   return (
-    <div className={cn('flex flex-col gap-0.5 py-2', className)}>
-      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</dt>
-      <dd className="text-sm text-foreground">{value ?? '—'}</dd>
+    <div className={cn('flex min-w-0 flex-col gap-1 border-b border-dashed border-border/70 py-2.5', className)}>
+      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dd className="break-words text-sm font-medium text-foreground">{value ?? '—'}</dd>
     </div>
   );
 }
@@ -32,8 +32,9 @@ export function InfoGrid({ children, columns = 3, className }: InfoGridProps) {
 
 export function SectionTitle({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <h3 className={cn('mb-3 mt-6 text-sm font-semibold uppercase tracking-wider text-muted-foreground first:mt-0', className)}>
-      {children}
+    <h3 className={cn('mb-2 mt-7 flex items-center gap-3 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground first:mt-0', className)}>
+      <span className="shrink-0">{children}</span>
+      <span aria-hidden className="h-px flex-1 bg-border" />
     </h3>
   );
 }

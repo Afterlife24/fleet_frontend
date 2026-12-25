@@ -1,5 +1,6 @@
 // Helpers for component tests of the screens that talk to `/api/v1`. The tests mock the api modules with `vi.mock`
 // (there is no network in unit tests); these helpers build DTOs, mark the API session ready and render with providers.
+import { ConfirmHost } from '@/components/common/ConfirmDialog';
 import { render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -36,7 +37,7 @@ export function renderScreen(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{ui}</MemoryRouter>
+      <MemoryRouter>{ui}<ConfirmHost /></MemoryRouter>
     </QueryClientProvider>,
   );
 }

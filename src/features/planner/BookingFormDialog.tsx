@@ -7,9 +7,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { describeApiError } from '@/components/common/ApiStatus';
+import { FormField, FormSection, FormSteps } from '@/components/common/FormLayout';
+import { useFormShortcuts } from '@/lib/useFormShortcuts';
+import { SELECT_CLASS, invalid } from '@/components/common/formClasses';
 import { useApiBranches, useFleetMachines, useLpos } from '@/hooks/useApiResources';
 import {
   fetchBooking, useCreateBooking, usePlannerAgreements, usePlannerCustomers, useSubmission, useUpdateBooking,
@@ -17,7 +19,7 @@ import {
 import { toastSuccess } from '@/lib/toast-helper';
 import { Booking } from '@/types';
 import { computeTotalValue } from '@/store/bookingStore';
-import { CheckCircle2, Circle, AlertTriangle } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Circle, AlertTriangle } from 'lucide-react';
 import { BookingErrorNotice } from './BookingErrorNotice';
 import { buildBookingCreate, buildBookingUpdate, planningStatus } from './bookingRecord';
 
@@ -51,7 +53,6 @@ interface BookingFormDialogProps {
 }
 
 const UNBOOKABLE = new Set(['Offline', 'Under Repair', 'Breakdown']);
-const selectClass = 'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm';
 
 function defaults(booking: Booking | null | undefined, defaultBranchId?: string): BookingFormData {
   return booking
@@ -180,100 +181,117 @@ export function BookingFormDialog({ open, onClose, booking, defaultBranchId }: B
   );
 
   const err = form.formState.errors;
-  const fieldMsg = (name: string, local?: string) => {
-    const m = local ?? fieldErrors[name];
-    return m ? <p className="text-xs text-rose-500">{m}</p> : null;
-  };
+  const fieldMsg = (name: string, local?: string) => local ?? fieldErrors[name] ?? null;
+  const ErrorLine = ({ message }: { message?: string | null }) => (message ? (
+    <p className="flex items-center gap-1 text-xs font-medium text-rose-600" role="alert">
+      <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {message}
+    </p>
+  ) : null);
+  const optional = <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Optional</span>;
+  const customerError = fieldMsg('customerId', err.customerId?.message);
+  const machineError = fieldMsg('machineId', err.machineId?.message);
+  const startError = fieldMsg('startDate', err.startDate?.message);
+  const endError = fieldMsg('endDate', err.endDate?.message);
+  const rateError = fieldMsg('dailyRate', err.dailyRate?.message);
+  const addressError = fieldMsg('deliveryAddress', err.deliveryAddress?.message);
+  const phoneError = fieldMsg('contactPhone', err.siteContactPhone?.message);
+  const agreementError = fieldMsg('hireAgreementId');
+  const lpoError = fieldMsg('lpoId');
+
+  // The primary footer button: "Save as Reserved" while gates are open, otherwise Create / Update.
+  const hold = !gatesComplete && !onHire;
+  const saveNow = form.handleSubmit((d) => submit(d, hold));
+  useFormShortcuts({ open, dirty: form.formState.isDirty, onSubmit: () => { if (!saving) void saveNow(); } });
+  const steps = [
+    { id: 'bk-step-hire', title: 'Hire details', done: !!customerId && !!values.machineId, error: !!(customerError || machineError) },
+    { id: 'bk-step-dates', title: 'Dates and rate', done: !!startDate && !!endDate && Number(dailyRate) > 0 && !endError, error: !!(startError || endError || rateError) },
+    { id: 'bk-step-site', title: 'Delivery site', done: (values.deliveryAddress ?? '').trim().length >= 5 && !!values.siteContactPhone?.trim() && !phoneError, error: !!(addressError || phoneError) },
+    { id: 'bk-step-paperwork', title: 'Paperwork', optional: true, done: !!agreement && !!lpo, error: !!(agreementError || lpoError) },
+    { id: 'bk-step-gates', title: 'Dispatch gates', optional: true, done: gatesComplete },
+    { id: 'bk-step-notes', title: 'Notes', optional: true, done: !!values.remarks?.trim() },
+  ];
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEditing ? `Edit Booking ${booking?.reference ?? ''}` : 'Create New Booking'}</DialogTitle>
           <DialogDescription>
-            {isEditing ? 'Update booking details' : 'Create a new machine rental booking (REF-08)'}
+            {isEditing ? 'Update booking details' : 'Create a new machine rental booking (REF-08)'}. Fields marked * are required.
           </DialogDescription>
         </DialogHeader>
 
         <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
+          <div className="flex gap-6">
+          <FormSteps steps={steps} />
+          <div className="min-w-0 flex-1 space-y-4">
           {error != null && <BookingErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label htmlFor="bk-customer" className="text-sm font-medium">Customer*</label>
-              <select id="bk-customer" className={selectClass} disabled={isEditing} {...form.register('customerId', {
+          <FormSection id="bk-step-hire" step={1} title="Hire details" description="Who is hiring which machine. The branch filter narrows the machine list." columns={3}>
+            <FormField label="Customer" htmlFor="bk-customer" required error={customerError}
+              hint={isEditing ? 'The customer of a saved booking cannot be changed.' : undefined}>
+              <select id="bk-customer" className={`${SELECT_CLASS} ${invalid(customerError)}`} disabled={isEditing} {...form.register('customerId', {
                 onChange: () => { form.setValue('hireAgreementId', ''); form.setValue('lpoId', ''); },
               })}>
                 <option value="">Select customer</option>
                 {customers.data?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
-              {fieldMsg('customerId', err.customerId?.message)}
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="bk-machine" className="text-sm font-medium">Machine*</label>
-              <select id="bk-machine" className={selectClass} disabled={onHire} {...form.register('machineId')}>
+            </FormField>
+            <FormField label="Machine" htmlFor="bk-machine" required error={machineError}
+              hint={onHire ? 'The machine is on hire and cannot be swapped here.' : undefined}>
+              <select id="bk-machine" className={`${SELECT_CLASS} ${invalid(machineError)}`} disabled={onHire} {...form.register('machineId')}>
                 <option value="">Select machine</option>
                 {availableMachines.map((m) => (
                   <option key={m.id} value={m.id}>{m.assetNumber} — {m.make} {m.model}</option>
                 ))}
               </select>
-              {fieldMsg('machineId', err.machineId?.message)}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-3 gap-4">
-            <div className="space-y-1">
-              <label htmlFor="bk-branch" className="text-sm font-medium">Branch filter</label>
-              <select id="bk-branch" className={selectClass} {...form.register('branchId')}>
+            </FormField>
+            <FormField label="Branch filter" htmlFor="bk-branch" hint="Only machines of this branch are listed.">
+              <select id="bk-branch" className={SELECT_CLASS} {...form.register('branchId')}>
                 <option value="">All branches</option>
                 {branches.data?.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="bk-start" className="text-sm font-medium">Start Date*</label>
-              <Input id="bk-start" type="date" {...form.register('startDate')} />
-              {fieldMsg('startDate', err.startDate?.message)}
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="bk-end" className="text-sm font-medium">End Date*</label>
-              <Input id="bk-end" type="date" {...form.register('endDate')} />
-              {fieldMsg('endDate', err.endDate?.message)}
-            </div>
-          </div>
+            </FormField>
+          </FormSection>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label htmlFor="bk-rate" className="text-sm font-medium">Daily Rate (AED)*</label>
-              <Input id="bk-rate" type="number" step="0.01" placeholder="0.00" {...form.register('dailyRate')} />
-              {fieldMsg('dailyRate', err.dailyRate?.message)}
-            </div>
-            <div className="space-y-1">
-              <span className="text-sm font-medium">Total Value (AED)</span>
-              <div className={`flex h-9 items-center rounded-md border px-3 text-sm font-semibold ${
-                totalValue > 0 ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'bg-muted text-muted-foreground'
+          <FormSection id="bk-step-dates" step={2} title="Dates and rate" description="The hire period and the daily rate; the total is estimated as you type." columns={2}>
+            <FormField label="Start Date" htmlFor="bk-start" required error={startError}>
+              <Input id="bk-start" type="date" className={invalid(startError)} {...form.register('startDate')} />
+            </FormField>
+            <FormField label="End Date" htmlFor="bk-end" required error={endError}>
+              <Input id="bk-end" type="date" className={invalid(endError)} {...form.register('endDate')} />
+            </FormField>
+            <FormField label="Daily Rate (AED)" htmlFor="bk-rate" required error={rateError}>
+              <Input id="bk-rate" type="number" step="0.01" placeholder="0.00" className={invalid(rateError)} {...form.register('dailyRate')} />
+            </FormField>
+            <FormField label="Total Value (AED)" hint="The server computes the stored total.">
+              <div className={`flex h-9 items-center rounded-lg border px-3 text-sm font-semibold ${
+                totalValue > 0 ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300' : 'bg-muted text-muted-foreground'
               }`}>
                 {totalValue > 0 ? `AED ${totalValue.toLocaleString()}` : '—'}
               </div>
-              <p className="text-[10px] text-muted-foreground">The server computes the stored total.</p>
+            </FormField>
+          </FormSection>
+
+          <FormSection id="bk-step-site" step={3} title="Delivery site" description="Where the machine goes and who to call on site." columns={2}>
+            <FormField label="Delivery Address / Site" htmlFor="bk-address" required full error={addressError}>
+              <Input id="bk-address" placeholder="Full site address" className={invalid(addressError)} {...form.register('deliveryAddress')} />
+            </FormField>
+            <FormField label="Site Contact Phone" htmlFor="bk-phone" required error={phoneError}>
+              <Input id="bk-phone" type="tel" placeholder="+971 50 123 4567" className={invalid(phoneError)} {...form.register('siteContactPhone')} />
+            </FormField>
+            <div className="flex items-end pb-2">
+              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                <Checkbox checked={!!values.operatorRequired} onCheckedChange={(c) => form.setValue('operatorRequired', c === true)} />
+                Operator Required
+              </label>
             </div>
-          </div>
+          </FormSection>
 
-          <div className="space-y-1">
-            <label htmlFor="bk-address" className="text-sm font-medium">Delivery Address / Site*</label>
-            <Input id="bk-address" placeholder="Full site address" {...form.register('deliveryAddress')} />
-            {fieldMsg('deliveryAddress', err.deliveryAddress?.message)}
-          </div>
-
-          <div className="space-y-1">
-            <label htmlFor="bk-phone" className="text-sm font-medium">Site Contact Phone*</label>
-            <Input id="bk-phone" placeholder="+971 50 123 4567" {...form.register('siteContactPhone')} />
-            {fieldMsg('contactPhone', err.siteContactPhone?.message)}
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <label htmlFor="bk-agreement" className="text-sm font-medium">Quotation</label>
-              <select id="bk-agreement" className={selectClass} {...form.register('hireAgreementId')}>
+          <FormSection id="bk-step-paperwork" step={4} title="Paperwork" description="Link the customer's quotation and LPO. They complete the dispatch gates below." columns={2}>
+            <FormField label="Quotation" htmlFor="bk-agreement" error={agreementError}
+              hint={customerId && customerAgreements.length === 0 ? 'No open quotations for this customer.' : undefined}>
+              <select id="bk-agreement" className={`${SELECT_CLASS} ${invalid(agreementError)}`} {...form.register('hireAgreementId')}>
                 <option value="">None</option>
                 {customerAgreements.map((a) => (
                   <option key={a.id} value={a.id} disabled={!a.hireStartDate}>
@@ -281,74 +299,67 @@ export function BookingFormDialog({ open, onClose, booking, defaultBranchId }: B
                   </option>
                 ))}
               </select>
-              {customerId && customerAgreements.length === 0 && (
-                <p className="text-xs text-muted-foreground">No open quotations for this customer.</p>
-              )}
-              {fieldMsg('hireAgreementId')}
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="bk-lpo" className="text-sm font-medium">LPO Number</label>
-              <select id="bk-lpo" className={selectClass} {...form.register('lpoId')}>
+            </FormField>
+            <FormField label="LPO Number" htmlFor="bk-lpo" error={lpoError}
+              hint={lpo ? `Validity: ${lpo.validUntil ?? 'no end date'}` : undefined}>
+              <select id="bk-lpo" className={`${SELECT_CLASS} ${invalid(lpoError)}`} {...form.register('lpoId')}>
                 <option value="">None</option>
                 {customerLpos.map((l) => (
                   <option key={l.id} value={l.id}>{l.lpoNo}{l.validUntil ? ` (valid until ${l.validUntil})` : ''}</option>
                 ))}
               </select>
-              {lpo && <p className="text-xs text-muted-foreground">Validity: {lpo.validUntil ?? 'no end date'}</p>}
-              {fieldMsg('lpoId')}
-            </div>
-          </div>
-
-          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
-            <Checkbox checked={!!values.operatorRequired} onCheckedChange={(c) => form.setValue('operatorRequired', c === true)} />
-            Operator Required
-          </label>
+            </FormField>
+          </FormSection>
 
           {/* Dispatch gates */}
-          <Card className={`p-4 border-2 ${gatesComplete ? 'border-emerald-300 bg-emerald-50' : 'border-amber-200 bg-amber-50'}`}>
-            <div className="flex items-start justify-between mb-3">
-              <div>
-                <h3 className={`text-sm font-semibold ${gatesComplete ? 'text-emerald-900' : 'text-amber-900'}`}>Legal Dispatch Gates (REF-08)</h3>
-                <p className="text-xs text-muted-foreground mt-0.5">Delivery job cannot be created unless all 4 are complete</p>
-              </div>
+          <FormSection
+            id="bk-step-gates" step={5} title="Legal Dispatch Gates (REF-08)" columns={1}
+            description="Delivery job cannot be created unless all 4 are complete"
+            className={gatesComplete ? 'border-emerald-300' : 'border-amber-300'}
+            aside={(
               <Badge variant={gatesComplete ? 'default' : 'outline'} className={gatesComplete ? 'bg-emerald-600' : 'text-amber-700 border-amber-300'}>
                 {gatesCount}/4 complete
               </Badge>
+            )}
+          >
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                <Checkbox checked={!!values.quoted} onCheckedChange={(c) => form.setValue('quoted', c === true)} />
+                QT'd (Quoted)
+              </label>
+              <ErrorLine message={fieldMsg('quoted')} />
             </div>
-            <label className="mb-3 flex items-center gap-2 text-sm font-medium cursor-pointer">
-              <Checkbox checked={!!values.quoted} onCheckedChange={(c) => form.setValue('quoted', c === true)} />
-              QT'd (Quoted)
-            </label>
-            {fieldMsg('quoted')}
-            <div className="grid grid-cols-2 gap-2 p-3 rounded-lg bg-white/60">
+            <div className={`grid grid-cols-2 gap-2 rounded-lg p-3 ${gatesComplete ? 'bg-emerald-50 dark:bg-emerald-950/40' : 'bg-amber-50 dark:bg-amber-950/40'}`}>
               <GateItem done={gates.quoted} label="QT'd — Quoted" />
               <GateItem done={gates.haSent} label="HA Sent (from the agreement)" />
               <GateItem done={gates.haReceived} label="HA Received (from the agreement)" />
               <GateItem done={gates.lpoComplete} label="LPO linked" />
             </div>
-            {(fieldErrors.haSent || fieldErrors.haReceived) && (
-              <p className="mt-2 text-xs text-rose-500">{fieldErrors.haSent ?? fieldErrors.haReceived}</p>
-            )}
+            <ErrorLine message={fieldErrors.haSent ?? fieldErrors.haReceived} />
             {!gatesComplete && (
-              <div className="flex items-center gap-1.5 mt-3">
+              <div className="flex items-center gap-1.5">
                 <AlertTriangle className="h-3.5 w-3.5 text-amber-600 flex-shrink-0" />
                 <p className="text-xs text-amber-700">
                   Incomplete gates: the booking is saved as <strong>Reserved</strong> (holds the slot, no dispatch)
                 </p>
               </div>
             )}
-          </Card>
+          </FormSection>
 
-          <div className="space-y-1">
-            <label htmlFor="bk-remarks" className="text-sm font-medium">Remarks / Notes</label>
-            <Textarea id="bk-remarks" placeholder="Special instructions, notes..." rows={2} {...form.register('remarks')} />
+          <FormSection id="bk-step-notes" step={6} title="Notes" description="Instructions for the team, and whether to only hold the slot." columns={1} aside={optional}>
+            <FormField label="Remarks / Notes" htmlFor="bk-remarks">
+              <Textarea id="bk-remarks" placeholder="Special instructions, notes..." rows={2} {...form.register('remarks')} />
+            </FormField>
+            <div className="space-y-1.5">
+              <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                <Checkbox checked={!!values.reserved} onCheckedChange={(c) => form.setValue('reserved', c === true)} />
+                Mark as Reserved (hold slot without dispatching)
+              </label>
+              <ErrorLine message={fieldMsg('reserved')} />
+            </div>
+          </FormSection>
           </div>
-
-          <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
-            <Checkbox checked={!!values.reserved} onCheckedChange={(c) => form.setValue('reserved', c === true)} />
-            Mark as Reserved (hold slot without dispatching)
-          </label>
-          {fieldMsg('reserved')}
+          </div>
 
           <DialogFooter className="gap-2">
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

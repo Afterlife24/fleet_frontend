@@ -279,8 +279,8 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
             >
               {(['Pass', 'Fail', 'N/A'] as const).map(opt => (
                 <div key={opt} className="flex items-center gap-1">
-                  <RadioGroupItem value={opt} id={`${itemKey}-v-${opt}`} className="h-3 w-3" />
-                  <Label htmlFor={`${itemKey}-v-${opt}`} className={`text-xs cursor-pointer ${opt === 'Pass' ? 'text-emerald-700' : opt === 'Fail' ? 'text-rose-700' : 'text-muted-foreground'}`}>{opt}</Label>
+                  <RadioGroupItem value={opt} id={`${itemKey}-v-${opt}`} className="h-3 w-3 max-sm:h-5 max-sm:w-5" />
+                  <Label htmlFor={`${itemKey}-v-${opt}`} className={`text-xs cursor-pointer max-sm:py-2 ${opt === 'Pass' ? 'text-emerald-700' : opt === 'Fail' ? 'text-rose-700' : 'text-muted-foreground'}`}>{opt}</Label>
                 </div>
               ))}
             </RadioGroup>
@@ -294,8 +294,8 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
             >
               {(['Pass', 'Fail', 'N/A'] as const).map(opt => (
                 <div key={opt} className="flex items-center gap-1">
-                  <RadioGroupItem value={opt} id={`${itemKey}-f-${opt}`} className="h-3 w-3" />
-                  <Label htmlFor={`${itemKey}-f-${opt}`} className={`text-xs cursor-pointer ${opt === 'Pass' ? 'text-emerald-700' : opt === 'Fail' ? 'text-rose-700' : 'text-muted-foreground'}`}>{opt}</Label>
+                  <RadioGroupItem value={opt} id={`${itemKey}-f-${opt}`} className="h-3 w-3 max-sm:h-5 max-sm:w-5" />
+                  <Label htmlFor={`${itemKey}-f-${opt}`} className={`text-xs cursor-pointer max-sm:py-2 ${opt === 'Pass' ? 'text-emerald-700' : opt === 'Fail' ? 'text-rose-700' : 'text-muted-foreground'}`}>{opt}</Label>
                 </div>
               ))}
             </RadioGroup>
@@ -332,7 +332,7 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
             {/* HEADER — 8 fields (REF-04) */}
             <Card className="p-4 bg-muted/30">
               <h3 className="text-sm font-semibold mb-3">Header Information</h3>
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
                 <FormField control={form.control} name="depot" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Depot*</FormLabel>
@@ -421,7 +421,7 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
             </Card>
 
             {/* CHECKLIST TABLE */}
-            <div className="rounded-lg border overflow-hidden">
+            <div className="rounded-lg border overflow-hidden max-sm:overflow-x-auto max-sm:[&>*]:min-w-[640px]">
               {/* Column headers */}
               <div className="grid grid-cols-12 gap-2 bg-muted px-3 py-2">
                 <div className="col-span-1 text-xs font-semibold">No.</div>
@@ -433,7 +433,7 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
 
               {/* SECTION A */}
               <div className="px-3 pt-2">
-                <p className="text-xs font-bold text-sky-700 dark:text-sky-400 py-1 uppercase tracking-wide">
+                <p className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
                   Section A — Check All Emergency Operating Functions
                 </p>
                 {sectionAItems.map(item => (
@@ -445,7 +445,7 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
 
               {/* SECTION B */}
               <div className="px-3 pt-2">
-                <p className="text-xs font-bold text-sky-700 dark:text-sky-400 py-1 uppercase tracking-wide">
+                <p className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
                   Section B — Confirm All Functions Operate Correctly
                 </p>
                 {sectionBItems.map(item => (
@@ -464,7 +464,7 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
 
               {/* SECTION C */}
               <div className="px-3 pt-2">
-                <p className="text-xs font-bold text-sky-700 dark:text-sky-400 py-1 uppercase tracking-wide">
+                <p className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
                   Section C — Confirm Following Have Been Checked
                 </p>
                 {sectionCItems.map(item => (
@@ -486,13 +486,13 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
             </div>
 
             {/* FINAL APPROVAL (REF-04 — 4 fields) */}
-            <Card className="p-4 bg-sky-50 dark:bg-sky-950/20 border-sky-200">
-              <h3 className="text-sm font-semibold text-sky-900 dark:text-sky-100 mb-4">Final Approval</h3>
-              <p className="text-xs text-sky-700 dark:text-sky-300 mb-4">
+            <Card className="p-4 rounded-xl border-l-4 border-l-sky-500 bg-card shadow-card">
+              <h3 className="text-sm font-semibold text-foreground mb-4">Final Approval</h3>
+              <p className="text-xs text-muted-foreground mb-4">
                 Any defects found must be repaired before the machine is handed over to the customer.
               </p>
 
-              <div className="grid grid-cols-2 gap-4 mb-4">
+              <div className="grid grid-cols-1 gap-4 mb-4 sm:grid-cols-2">
                 <FormField control={form.control} name="engineerNamePrint" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Engineer Name (Print)*</FormLabel>
@@ -509,15 +509,15 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
                 )} />
               </div>
 
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 <FormField control={form.control} name="engineerSignature" render={({ field }) => (
-                  <FormItem className="border rounded-lg p-3 bg-white dark:bg-background">
+                  <FormItem className="border rounded-lg p-3 bg-card">
                     <FormLabel className="text-xs font-medium text-muted-foreground uppercase">Engineer Signature</FormLabel>
                     <div className="flex items-center gap-2 mt-2">
                       <input type="checkbox" id="pdi-eng-sig"
                         checked={field.value}
                         onChange={(e) => field.onChange(e.target.checked)}
-                        className="h-4 w-4"
+                        className="h-4 w-4 max-sm:h-5 max-sm:w-5"
                       />
                       <Label htmlFor="pdi-eng-sig" className="text-sm cursor-pointer">
                         I confirm this PDI is accurate and complete
@@ -527,13 +527,13 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="workshopManagerSignature" render={({ field }) => (
-                  <FormItem className="border rounded-lg p-3 bg-white dark:bg-background">
+                  <FormItem className="border rounded-lg p-3 bg-card">
                     <FormLabel className="text-xs font-medium text-muted-foreground uppercase">Workshop Manager Signature</FormLabel>
                     <div className="flex items-center gap-2 mt-2">
                       <input type="checkbox" id="pdi-wm-sig"
                         checked={field.value}
                         onChange={(e) => field.onChange(e.target.checked)}
-                        className="h-4 w-4"
+                        className="h-4 w-4 max-sm:h-5 max-sm:w-5"
                       />
                       <Label htmlFor="pdi-wm-sig" className="text-sm cursor-pointer">
                         I approve this PDI — machine cleared for delivery
@@ -546,8 +546,8 @@ export function PDIInspectionDialog({ open, onClose }: PDIInspectionDialogProps)
             </Card>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-              <Button type="submit" disabled={submitting}>
+              <Button type="button" variant="outline" className="max-sm:h-11 max-sm:w-full" onClick={onClose}>Cancel</Button>
+              <Button type="submit" className="max-sm:h-11 max-sm:w-full" disabled={submitting}>
                 {submitting ? 'Submitting...' : 'Complete PDI & Approve Delivery'}
               </Button>
             </DialogFooter>

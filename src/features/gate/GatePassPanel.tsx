@@ -135,11 +135,11 @@ export function GatePassPanel({ pass, machine, actions }: GatePassPanelProps) {
           {pass.direction === 'IN' ? <LogIn className="h-3 w-3" /> : <LogOut className="h-3 w-3" />}
           {pass.direction === 'IN' ? 'Check-in' : 'Check-out'}
         </span>
-        <span className="rounded-md bg-muted px-2 py-0.5 text-xs">{PURPOSE_LABEL[pass.movementPurpose]}</span>
+        <span className="rounded-lg bg-muted px-2 py-0.5 text-xs">{PURPOSE_LABEL[pass.movementPurpose]}</span>
       </div>
 
       {reopenNote && (
-        <p role="status" className="mb-3 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-800">
+        <p role="status" className="mb-3 rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-2 text-xs text-amber-800 dark:text-amber-300">
           This pass has not crossed the gate. The machine, booking and collection note change only when the pass is completed.
         </p>
       )}
@@ -147,7 +147,7 @@ export function GatePassPanel({ pass, machine, actions }: GatePassPanelProps) {
       {actions && <div className="mb-3 flex flex-wrap gap-2">{actions}</div>}
 
       <SectionTitle>Gate Pass QR</SectionTitle>
-      <div className="flex flex-col items-center gap-2 rounded-md border p-3" data-testid="gate-qr">
+      <div className="flex flex-col items-center gap-2 rounded-xl border border-border bg-card p-3 shadow-card" data-testid="gate-qr">
         {qrSrc ? (
           <img src={qrSrc} alt={`QR code for gate pass ${pass.reference}`} className="h-40 w-40" />
         ) : (
@@ -209,7 +209,7 @@ export function GatePassPanel({ pass, machine, actions }: GatePassPanelProps) {
       {pass.notes && (
         <>
           <SectionTitle>Notes</SectionTitle>
-          <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">{pass.notes}</p>
+          <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">{pass.notes}</p>
         </>
       )}
 

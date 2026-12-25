@@ -53,7 +53,7 @@ export function RulesPage() {
       />
 
       {/* Summary strip */}
-      <div className="flex items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3">
+      <div className="flex items-center gap-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3">
         <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" />
         <p className="text-sm text-emerald-800">
           <span className="font-semibold">{activeCount} of {RULES.length}</span> rules active — changes save automatically to this browser.

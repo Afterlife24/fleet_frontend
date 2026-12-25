@@ -155,7 +155,7 @@ function GateScreen() {
       />
 
       {failure && failureInfo?.code === 'REOPEN_REQUIRED' && (
-        <div role="alert" data-testid="reopen-required" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="alert" data-testid="reopen-required" className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-900 dark:text-amber-300">
           <p className="font-medium">{REOPEN_REQUIRED_MESSAGE}</p>
           {failureInfo.correlationId && <p className="mt-1 text-xs">Correlation ID: <span className="font-mono">{failureInfo.correlationId}</span></p>}
           <Link to="/crm" className="mt-1 inline-block text-xs underline">Open CRM</Link>
@@ -181,25 +181,25 @@ function GateScreen() {
         </Card>
       </div>
 
-      <div className="flex w-fit gap-1 rounded-lg bg-muted p-1">
+      <div className="flex gap-1 rounded-lg bg-muted p-1 max-sm:w-full sm:w-fit">
         {(['entry', 'exit', 'log'] as const).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={cn('flex-1 rounded-md px-3 py-1.5 text-sm font-medium capitalize transition-colors', tab === t ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
+            className={cn('flex-1 rounded-md px-3 py-1.5 text-sm font-medium capitalize transition-colors max-sm:min-h-11', tab === t ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground')}
           >
             {t === 'entry' ? 'Gate Entry' : t === 'exit' ? 'Gate Exit' : 'Movement Log'}
           </button>
         ))}
       </div>
 
-      <div className="relative max-w-xs">
+      <div className="relative w-full sm:max-w-xs">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search asset, model, driver..."
-          className="h-9 w-full rounded-md border border-input bg-transparent pl-9 pr-3 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="h-9 max-sm:h-11 w-full rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 pl-9 pr-3 text-sm shadow-sm placeholder:text-muted-foreground"
         />
       </div>
 
@@ -223,7 +223,10 @@ function GateScreen() {
                 data.map((p) => {
                   const m = info(p);
                   return (
-                    <tr key={p.id} onClick={() => setSelectedId(p.id)} className="cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-muted/20">
+                    <tr
+                      key={p.id} onClick={() => setSelectedId(p.id)} aria-selected={p.id === selectedId || undefined}
+                      className={cn('cursor-pointer border-b border-border transition-colors last:border-0 hover:bg-muted/20', p.id === selectedId && 'bg-accent/60')}
+                    >
                       <td className="px-4 py-3 font-medium text-foreground">{p.reference}</td>
                       <td className="px-4 py-3">
                         <div className="flex flex-col">
@@ -278,8 +281,8 @@ function GateScreen() {
           <Textarea value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} placeholder="Reason (required)" rows={3} aria-label="Cancel reason" />
           {failure && failure.passId === cancelling?.id && <ApiErrorNotice error={failure.error} onReload={reload} reloading={passesQuery.isFetching} />}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCancelling(null)}>Keep pass</Button>
-            <Button disabled={!cancelReason.trim() || cancel.isPending} onClick={onCancelConfirm}>
+            <Button variant="outline" className="max-sm:h-11 max-sm:w-full" onClick={() => setCancelling(null)}>Keep pass</Button>
+            <Button className="max-sm:h-11 max-sm:w-full" disabled={!cancelReason.trim() || cancel.isPending} onClick={onCancelConfirm}>
               {cancel.isPending ? 'Cancelling...' : 'Cancel pass'}
             </Button>
           </DialogFooter>

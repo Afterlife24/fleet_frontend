@@ -1,7 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { Search, Bell, ChevronDown, Check, Building2, Menu, Command, LogOut } from 'lucide-react';
+import { Search, Bell, ChevronDown, Check, Building2, Menu, Command, LogOut, Moon, Sun, Rows3, Rows4 } from 'lucide-react';
+import { NewMenu } from './NewMenu';
 import { useBranchStore, branchOptions as jaBranchOptions } from '@/store/branchStore';
 import { useUIStore } from '@/store/uiStore';
 import { useAuthStore, JA_ORG_ID } from '@/store/authStore';
@@ -13,6 +14,7 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const { selectedBranchId, selectedBranchName, selectBranch } = useBranchStore();
   const openNotifs = useUIStore((s) => s.openNotificationDrawer);
   const setCommandPaletteOpen = useUIStore((s) => s.setCommandPaletteOpen);
+  const { theme, setTheme, density, setDensity } = useUIStore();
   const { data: notifs } = useNotifications();
   const unread = notifs?.filter((n) => !n.read).length ?? 0;
   const navigate = useNavigate();
@@ -54,10 +56,11 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
   };
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-md">
+    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card/85 px-4 backdrop-blur-md supports-[backdrop-filter]:bg-card/70 sm:px-6">
       <button
         onClick={onMenuClick}
-        className="rounded-md p-2 text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
+        aria-label="Open menu"
+        className="rounded-md p-2 text-muted-foreground hover:bg-muted hover:text-foreground lg:hidden"
       >
         <Menu className="h-5 w-5" />
       </button>
@@ -65,29 +68,31 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
       {/* Global Search */}
       <button
         onClick={() => setCommandPaletteOpen(true)}
-        className="group flex h-9 max-w-md flex-1 items-center gap-2 rounded-md border border-input bg-muted/30 px-3 text-sm text-muted-foreground transition-colors hover:bg-muted/60 hover:border-border"
+        aria-label="Search and commands"
+        className="group mx-auto flex h-9 max-w-xl flex-1 items-center gap-2 rounded-lg border border-input bg-background/70 px-3 text-sm text-muted-foreground shadow-sm transition-colors hover:border-muted-foreground/40 hover:bg-card"
       >
         <Search className="h-4 w-4" />
-        <span className="hidden sm:inline">Search apps and records...</span>
+        <span className="hidden truncate sm:inline">Search machines, customers, quotations…</span>
         <span className="sm:hidden">Search...</span>
         <kbd className="ml-auto hidden items-center gap-0.5 rounded border border-border bg-background px-1.5 py-0.5 text-[10px] font-medium sm:flex">
           <Command className="h-2.5 w-2.5" />K
         </kbd>
       </button>
 
+      <NewMenu />
       {/* Branch Selector — only when the Branches app is active */}
       {showBranchSelector && (
       <div ref={branchRef} className="relative hidden sm:block">
         <button
           onClick={() => setBranchOpen((v) => !v)}
-          className="flex h-9 items-center gap-2 rounded-md border border-input bg-transparent px-3 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+          className="flex h-9 items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm font-medium text-foreground shadow-sm transition-colors hover:border-muted-foreground/40 hover:bg-muted/50"
         >
           <Building2 className="h-4 w-4 text-muted-foreground" />
           <span className="max-w-[140px] truncate">{selectedBranchName}</span>
           <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', branchOpen && 'rotate-180')} />
         </button>
         {branchOpen && (
-          <div className="absolute right-0 top-full mt-1 w-64 rounded-lg border border-border bg-popover p-1.5 shadow-lg">
+          <div className="absolute right-0 top-full mt-2 w-64 rounded-xl border border-border bg-popover p-1.5 shadow-pop animate-in fade-in-0 zoom-in-95">
             {branchOptions.map((b) => (
               <button
                 key={b.id}
@@ -105,7 +110,7 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
                       : `${b.code} · ${b.country || 'UAE'}`}
                   </span>
                 </div>
-                {selectedBranchId === b.id && <Check className="h-4 w-4 text-sky-600" />}
+                {selectedBranchId === b.id && <Check className="h-4 w-4 text-primary" />}
               </button>
             ))}
           </div>
@@ -116,11 +121,12 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
       {/* Notifications */}
       <button
         onClick={openNotifs}
-        className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        aria-label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+        className="relative rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
       >
         <Bell className="h-5 w-5" />
         {unread > 0 && (
-          <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white">
+          <span className="absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-semibold text-white ring-2 ring-card">
             {unread}
           </span>
         )}
@@ -130,7 +136,7 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
       {/* Current user with logout */}
       <div ref={userRef} className="relative flex items-center gap-2 border-l border-border pl-3">
-        <button onClick={() => setUserOpen((v) => !v)} className="flex items-center gap-2">
+        <button onClick={() => setUserOpen((v) => !v)} aria-label="Account menu" aria-expanded={userOpen} className="flex items-center gap-2 rounded-lg px-1.5 py-1 transition-colors hover:bg-muted">
           <Avatar name={user?.name ?? 'User'} color={user?.avatarColor ?? '#64748b'} size="sm" />
           <div className="hidden flex-col leading-tight md:flex">
             <span className="text-xs font-semibold text-foreground">{user?.name ?? 'Guest'}</span>
@@ -139,11 +145,27 @@ export function Topbar({ onMenuClick }: { onMenuClick?: () => void }) {
           <ChevronDown className={cn('hidden h-4 w-4 text-muted-foreground transition-transform md:block', userOpen && 'rotate-180')} />
         </button>
         {userOpen && (
-          <div className="absolute right-0 top-full mt-1 w-56 rounded-lg border border-border bg-popover p-1.5 shadow-lg">
+          <div className="absolute right-0 top-full mt-2 w-60 rounded-xl border border-border bg-popover p-1.5 shadow-pop animate-in fade-in-0 zoom-in-95">
             <div className="border-b border-border px-2.5 py-2">
               <p className="text-sm font-medium text-foreground">{user?.name}</p>
               <p className="text-xs text-muted-foreground">{user?.email}</p>
               <p className="mt-1 text-xs text-muted-foreground">{user?.branchName} · {user?.role}</p>
+            </div>
+            <div className="border-b border-border py-1">
+              <button
+                type="button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-foreground transition-colors hover:bg-accent"
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4 text-muted-foreground" /> : <Moon className="h-4 w-4 text-muted-foreground" />}
+                {theme === 'dark' ? 'Light mode' : 'Dark mode'}
+              </button>
+              <button
+                type="button" onClick={() => setDensity(density === 'compact' ? 'comfortable' : 'compact')}
+                className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-sm text-foreground transition-colors hover:bg-accent"
+              >
+                {density === 'compact' ? <Rows3 className="h-4 w-4 text-muted-foreground" /> : <Rows4 className="h-4 w-4 text-muted-foreground" />}
+                {density === 'compact' ? 'Comfortable tables' : 'Compact tables'}
+              </button>
             </div>
             <button
               onClick={handleLogout}

@@ -1,7 +1,9 @@
 import { useState, useMemo, useEffect, useRef } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@/components/common/PageHeader';
-import { DataTable, type Column } from '@/components/tables/DataTable';
+import { DataTable, type Column, type QuickFilter } from '@/components/tables/DataTable';
+import { RecordHeader } from '@/components/common/RecordHeader';
+import { useOpenOnParam } from '@/lib/useOpenOnParam';
 import { SlideOver } from '@/components/common/SlideOver';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { TPCBadge } from '@/components/common/TPCBadge';
@@ -15,7 +17,6 @@ import { useArchiveMachine, useFleetMachines, useSetMachineStatus } from '@/hook
 import { LoadingState } from '@/components/common/EmptyState';
 import { ApiErrorNotice, ApiSessionGate, errorText } from '@/components/common/ApiStatus';
 import { formatCurrency, formatDate, formatNumber, daysUntil } from '@/utils/format';
-import { getStatusColor } from '@/utils/statusColors';
 import { cn } from '@/lib/utils';
 import { AppOnboarding } from '@/features/apps/AppOnboarding';
 import { SchemaCustomizer } from '@/features/apps/SchemaCustomizer';
@@ -37,6 +38,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { OPERATIONAL_STATUSES } from '@/types/api';
 import { InitiateDialog } from '@/features/collection/InitiateDialog';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
+import { confirmAction } from '@/lib/confirm';
 import { useOrgStore } from '@/store/orgStore';
 import { tableFields, filterableFields } from '@/types/schema';
 import {
@@ -46,6 +48,15 @@ import {
 
 const CATEGORIES: (MachineCategory | 'All')[] = ['All', 'Articulating Boom', 'Telescopic Boom', 'Scissor Lift', 'Telehandler', 'Vertical Mast', 'Trailer Mounted'];
 const STATUSES: (MachineStatus | 'All')[] = ['All', 'Available', 'On Hire', 'Under Repair', 'In Workshop', 'PDI', 'PHI', 'Transport', 'Breakdown', 'Offline'];
+
+const REPAIR_STATUSES: MachineStatus[] = ['Under Repair', 'In Workshop', 'Breakdown'];
+/** One-click filters above the fleet table. */
+const FLEET_QUICK_FILTERS: QuickFilter<Machine>[] = [
+  { label: 'Available', test: (m) => m.status === 'Available' },
+  { label: 'On hire', test: (m) => m.status === 'On Hire' },
+  { label: 'In workshop / repair', test: (m) => REPAIR_STATUSES.includes(m.status) },
+  { label: 'TPC expiring 30 days', test: (m) => !!m.tpcExpiryDate && daysUntil(m.tpcExpiryDate) <= 30 },
+];
 
 const DEEP_LINK_MESSAGES: Record<string, string> = {
   DEEP_LINK_NOT_FOUND: 'Machine not found for this link (DEEP_LINK_NOT_FOUND)',
@@ -93,6 +104,8 @@ function FleetScreen() {
   const certificates = useLatestLicenseByMachine();
   const [exporting, setExporting] = useState(false);
   const companyName = authUser?.orgName ?? 'Company';
+  // "+ New" / command palette: /fleet?new=1 opens Add Machine.
+  useOpenOnParam(() => { setEditingMachine(null); setMachineFormOpen(true); });
 
   // Deep links: ?fleet= / ?id= / ?qr= open the machine detail (or toast the error code).
   const fleetParam = searchParams.get('fleet') ?? undefined;
@@ -223,6 +236,10 @@ function FleetScreen() {
     downloadBlob(new Blob([fleetCsv(data, certificateOf)], { type: 'text/csv;charset=utf-8' }), fleetFileName('csv'));
     toastSuccess(`Exported ${noun(data.length)} to CSV`);
   };
+  const exportSelectedCsv = (rows: Machine[]) => {
+    downloadBlob(new Blob([fleetCsv(rows, certificateOf)], { type: 'text/csv;charset=utf-8' }), fleetFileName('csv'));
+    toastSuccess(`Exported ${noun(rows.length)} to CSV`);
+  };
   const exportPdf = async () => {
     setExporting(true);
     try {
@@ -278,7 +295,7 @@ function FleetScreen() {
             tpcOnly
               ? 'bg-red-600 text-white'
               : tpcAttentionCount > 0
-                ? 'bg-red-100 text-red-700 hover:bg-red-200'
+                ? 'bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-950/40 dark:text-red-300 dark:hover:bg-red-950/60'
                 : 'bg-muted text-muted-foreground hover:bg-accent'
           )}
           title="Show only machines with expiring or expired TPC certification"
@@ -298,6 +315,14 @@ function FleetScreen() {
           onRowClick={(m) => setSelected(m)}
           rowKey={(m) => m.id}
           pageSize={15}
+          quickFilters={FLEET_QUICK_FILTERS}
+          selectable
+          bulkActions={(rows) => (
+            <Button variant="outline" size="sm" onClick={() => exportSelectedCsv(rows)}>
+              <Download className="mr-1.5 h-4 w-4" /> Export selected (CSV)
+            </Button>
+          )}
+          activeRowKey={selected?.id ?? null}
         />
       )}
 
@@ -317,10 +342,16 @@ function FleetScreen() {
               <Button
                 variant="outline" size="sm" disabled={archiveMachine.isPending}
                 title="Archived machines are kept, never deleted"
-                onClick={() => archiveMachine.mutate(
-                  { id: selected.id, rowVersion: selected.rowVersion ?? 0 },
-                  { onSuccess: () => { toastSuccess('Machine archived'); setSelected(null); }, onError: (err) => { toastError(errorText(err)); void refetch(); } },
-                )}
+                onClick={async () => {
+                  if (!(await confirmAction({
+                    title: `Archive ${selected.fleetNo ?? selected.assetNumber}?`, tone: 'danger', confirmLabel: 'Archive machine',
+                    description: 'Archived machines are kept, never deleted, but they no longer appear for new quotations and bookings.',
+                  }))) return;
+                  archiveMachine.mutate(
+                    { id: selected.id, rowVersion: selected.rowVersion ?? 0 },
+                    { onSuccess: () => { toastSuccess('Machine archived'); setSelected(null); }, onError: (err) => { toastError(errorText(err)); void refetch(); } },
+                  );
+                }}
               >
                 Archive
               </Button>
@@ -368,18 +399,26 @@ function FleetScreen() {
 }
 
 function MachineDetail({ machine }: { machine: Machine }) {
-  const c = getStatusColor(machine.status);
+  const navigate = useNavigate();
+  const fleetNo = machine.fleetNo ?? machine.assetNumber;
   return (
     <div className="space-y-1">
-      <div className="mb-4 flex items-center gap-3">
-        <div className={cn('flex h-14 w-14 items-center justify-center rounded-xl', c.bg, c.text)}>
-          <Forklift className="h-7 w-7" />
-        </div>
-        <div>
-          <StatusBadge status={machine.status} />
-          <p className="mt-1 text-xs text-muted-foreground">{machine.category} · {machine.powerSource}</p>
-        </div>
-      </div>
+      <RecordHeader
+        className="mb-4"
+        icon={Forklift}
+        title={`${fleetNo} · ${machine.make} ${machine.model}`}
+        subtitle={`${machine.category} · ${machine.powerSource}`}
+        status={machine.status}
+        facts={[
+          { label: 'Branch', value: machine.branchName || '—' },
+          { label: 'Location', value: machine.location || '—' },
+          { label: 'Hours', value: `${formatNumber(machine.hoursOperated)}h` },
+          { label: 'TPC expiry', value: machine.tpcExpiryDate ? formatDate(machine.tpcExpiryDate) : '—' },
+        ]}
+        primary={machine.status === 'Available' ? (
+          <Button size="sm" onClick={() => navigate('/crm?new=1')}><Plus className="mr-1.5 h-4 w-4" /> New quotation</Button>
+        ) : undefined}
+      />
 
       <SectionTitle>Hire Details (REF-09)</SectionTitle>
       <InfoGrid columns={3}>
@@ -498,19 +537,19 @@ function MachineStatusPanel({ machine }: { machine: Machine }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState<unknown>(null);
   return (
-    <div className="mt-4 space-y-2 rounded-md border border-border p-3" data-testid="machine-status-panel">
+    <div className="mt-4 space-y-2 rounded-xl border border-border bg-card p-3 shadow-card" data-testid="machine-status-panel">
       <p className="text-sm font-medium">Set status manually</p>
       {error != null && <ApiErrorNotice error={error} />}
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
         <select
-          aria-label="New status" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+          aria-label="New status" className="h-9 rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 px-3 text-sm"
           value={status} onChange={(e) => setLocalStatus(e.target.value)}
         >
           {OPERATIONAL_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
         </select>
         <input
           aria-label="Reason" placeholder="Reason" value={reason} onChange={(e) => setReason(e.target.value)}
-          className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+          className="h-9 rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 px-3 text-sm"
         />
         <Button
           size="sm" disabled={setStatus.isPending || status === machine.status || !reason.trim()}

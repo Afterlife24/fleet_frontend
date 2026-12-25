@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pencil, Star } from 'lucide-react';
+import { FileText, Pencil, Star } from 'lucide-react';
 import { SlideOver } from '@/components/common/SlideOver';
 import { InfoGrid, InfoRow, SectionTitle } from '@/components/common/InfoGrid';
 import { Button } from '@/components/ui/button';
@@ -10,6 +10,11 @@ import { formatCurrency, formatDateTime } from '@/utils/format';
 import { type PhaseHistoryEntry, type Quotation, type QuotationPhase } from '@/types/quotation';
 import type { CustomerRecord } from '@/types/customerani';
 import { ApiErrorNotice } from '@/components/common/ApiStatus';
+import { FormField, FormSection, FormSteps } from '@/components/common/FormLayout';
+import { RecordHeader } from '@/components/common/RecordHeader';
+import { HireJourney } from '@/features/journey/HireJourney';
+import { confirmDiscard, useFormShortcuts } from '@/lib/useFormShortcuts';
+import { SELECT_CLASS, invalid } from '@/components/common/formClasses';
 import { CompanyProfileWarning } from '@/components/common/CompanyProfileWarning';
 import { useInvoicesForQuotation } from '@/services/quotationInvoicing';
 import { panelState, statusOptions, validateReason } from './statusPanelCore';
@@ -54,10 +59,10 @@ export function PocDetailsFields({ value, onChange, showErrors }: {
     </Field>
   );
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       {field('contactName', true, { maxLength: 200 })}
       {field('contactPhone', true, { maxLength: 50, type: 'tel' })}
-      <div className="col-span-2">{field('email', true, { type: 'email', maxLength: 254, placeholder: 'name@company.com' })}</div>
+      <div className="sm:col-span-2">{field('email', true, { type: 'email', maxLength: 254, placeholder: 'name@company.com' })}</div>
     </div>
   );
 }
@@ -67,7 +72,7 @@ export function SalesDetailsFields({ value, onChange }: { value: CrmDetailsValue
   const set = <K extends keyof CrmDetailsValue>(k: K, v: CrmDetailsValue[K]) => onChange({ ...value, [k]: v });
   const probabilityBad = !probabilityValid(value);
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <Field label="Probability (%)">
         <Input type="number" min={0} max={100} aria-label="Probability" value={value.probability}
           onChange={(e) => set('probability', e.target.value)} />
@@ -78,7 +83,7 @@ export function SalesDetailsFields({ value, onChange }: { value: CrmDetailsValue
         <Input type="date" aria-label="Expected closing" value={value.expectedClosing} onChange={(e) => set('expectedClosing', e.target.value)} />
       </Field>
       <Field label="Source">
-        <select aria-label="Source" className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+        <select aria-label="Source" className={SELECT_CLASS}
           value={value.source} onChange={(e) => set('source', e.target.value)}>
           <option value="">—</option>
           {QUOTATION_SOURCES.map((s) => <option key={s} value={s}>{s}</option>)}
@@ -114,7 +119,7 @@ function DetailsEditor({ q, onSave, onDone }: { q: Quotation; onDone: () => void
     }
   };
   return (
-    <div className="space-y-3 rounded-md border border-border p-3" data-testid="details-editor">
+    <div className="space-y-3 rounded-xl border border-border bg-card p-3 shadow-card" data-testid="details-editor">
       {error != null && <ApiErrorNotice error={error} />}
       <SectionTitle>POC details</SectionTitle>
       <PocDetailsFields value={value} onChange={setValue} showErrors />
@@ -129,10 +134,10 @@ function DetailsEditor({ q, onSave, onDone }: { q: Quotation; onDone: () => void
 }
 
 const PHASE_STYLE: Record<QuotationPhase, string> = {
-  Awaiting: 'bg-amber-50 text-amber-700 border-amber-200',
-  Tender: 'bg-sky-50 text-sky-700 border-sky-200',
-  Lost: 'bg-rose-50 text-rose-700 border-rose-200',
-  Won: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  Awaiting: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+  Tender: 'bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+  Lost: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+  Won: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800',
 };
 
 export function PhaseBadge({ phase }: { phase: QuotationPhase }) {
@@ -232,12 +237,12 @@ function StatusEditor({ q, onSave, onReload, reloading }: { q: Quotation } & Sta
   };
 
   return (
-    <div className="space-y-3 rounded-md border border-border p-3" data-testid="status-editor">
+    <div className="space-y-3 rounded-xl border border-border bg-card p-3 shadow-card" data-testid="status-editor">
       <div className="space-y-1">
-        <label htmlFor="crm-status-select" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Status</label>
+        <label htmlFor="crm-status-select" className="text-xs font-medium text-foreground/80">Status</label>
         <select
           id="crm-status-select" aria-label="Status"
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className={SELECT_CLASS}
           value={selected}
           onChange={(e) => { setSelected(e.target.value as QuotationPhase); setError(null); }}
         >
@@ -250,7 +255,7 @@ function StatusEditor({ q, onSave, onReload, reloading }: { q: Quotation } & Sta
       </div>
       {state.needsReason && (
         <div className="space-y-1">
-          <label htmlFor="crm-status-reason" className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{label}</label>
+          <label htmlFor="crm-status-reason" className="text-xs font-medium text-foreground/80">{label}</label>
           <Textarea
             id="crm-status-reason" aria-label="Reason" value={reason}
             onChange={(e) => { setReason(e.target.value); setError(null); }}
@@ -269,11 +274,13 @@ function StatusEditor({ q, onSave, onReload, reloading }: { q: Quotation } & Sta
 }
 
 export function QuotationDetail({
-  q, onClose, statusEditor, detailsEditor, history, historyLoading,
+  q, onClose, statusEditor, detailsEditor, history, historyLoading, showJourney,
 }: {
   q: Quotation | null; onClose: () => void; statusEditor?: StatusEditorProps; detailsEditor?: DetailsEditorProps;
   /** Phase history read from the API; falls back to the history carried by the quotation. */
   history?: PhaseHistoryEntry[]; historyLoading?: boolean;
+  /** Shows the hire chain (agreement, LPO, delivery, ... invoice). It loads its own data, so it needs the query client. */
+  showJourney?: boolean;
 }) {
   const invoices = useInvoicesForQuotation(q?.id ?? '');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -282,6 +289,19 @@ export function QuotationDetail({
     <SlideOver open={!!q} onClose={onClose} title={q ? `${q.number} · ${q.customerName}` : ''} description={q?.contactName ? `POC: ${q.contactName}` : undefined} width="md">
       {q && (
         <div className="space-y-6">
+          <RecordHeader
+            icon={FileText}
+            title={q.number}
+            subtitle={q.customerName || undefined}
+            status={q.phase}
+            facts={[
+              { label: 'Expected revenue', value: formatCurrency(q.amount, q.currency) },
+              { label: 'Expiry date', value: q.validUntil ?? '—' },
+              { label: 'Salesperson', value: q.salesRep ?? '—' },
+              { label: 'Hire agreement no.', value: q.hireAgreementNo || '—' },
+            ]}
+          />
+          {showJourney && <HireJourney quotation={q} />}
           {statusEditor && <StatusEditor key={`${q.id}:${q.phase}`} q={q} {...statusEditor} />}
           <InfoGrid>
             <InfoRow label="Hire Agreement No." value={q.hireAgreementNo || '-'} />
@@ -338,7 +358,7 @@ export function QuotationDetail({
             ) : (
               <ul className="mt-2 space-y-2 text-sm">
                 {invoices.map((inv) => (
-                  <li key={inv.id} className="rounded-md border border-border p-2">
+                  <li key={inv.id} className="rounded-lg border border-border p-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">{inv.invoiceNo}</span>
                       <span className="text-xs text-muted-foreground">{inv.status}</span>
@@ -357,7 +377,7 @@ export function QuotationDetail({
             {historyLoading && <p className="mt-2 text-sm text-muted-foreground">Loading history...</p>}
             <ul className="mt-2 space-y-2 text-sm">
               {[...(history ?? q.history)].reverse().map((h) => (
-                <li key={h.id} className="rounded-md border border-border p-2">
+                <li key={h.id} className="rounded-lg border border-border p-2">
                   <div className="font-medium">
                     {h.fromPhase ? `${h.fromPhase} → ${h.toPhase}` : `Created as ${h.toPhase}`}
                   </div>
@@ -418,7 +438,8 @@ export function NewQuotationDialog({
     setCustomerId(''); setAmount(''); setValidUntil(''); setNotes(''); setMachineId(''); setHireStartDate(''); setHireEndDate('');
     setDetails(EMPTY_CRM_DETAILS); setError(null); setTouched(false);
   };
-  const close = () => { reset(); onClose(); };
+  const dirty = !!(customerId || amount || validUntil || notes || machineId || hireStartDate || hireEndDate);
+  const close = () => { void confirmDiscard(dirty).then((ok) => { if (ok) { reset(); onClose(); } }); };
 
   // The POC details come from the customer (contact person, phone and email). Choosing another customer replaces them;
   // they can still be changed when the contact for this quotation is someone else.
@@ -448,78 +469,107 @@ export function NewQuotationDialog({
     }
   };
 
+  useFormShortcuts({ open, dirty, onSubmit: () => { if (!saving) void submit(); } });
+  const pocOk = Object.values(pocErrors(details)).every((e) => !e);
+  const steps = [
+    { id: 'nq-customer', title: 'Customer', done: !!customerId, error: touched && !customerId },
+    { id: 'nq-poc', title: 'Point of contact', done: pocOk, error: touched && !pocOk },
+    { id: 'nq-fleet', title: 'Machine and dates', done: !!machineId && datesOk, error: (touched && !(machineId && datesOk)) || (!!hireStartDate && !!hireEndDate && !datesOk) },
+    { id: 'nq-value', title: 'Value', done: Number(amount) > 0, error: touched && !(Number(amount) > 0) },
+    { id: 'nq-sales', title: 'Sales', optional: true, done: probabilityValid(details) && !!(details.probability || details.priority || details.expectedClosing || details.source), error: !probabilityValid(details) },
+  ];
+
+  const days = datesOk ? Math.round((Date.parse(hireEndDate) - Date.parse(hireStartDate)) / 86_400_000) + 1 : 0;
+
   return (
     <SlideOver
-      open={open} onClose={close} title="New quotation" width="md"
+      open={open} onClose={close} title="New quotation" width="xl"
+      description="Fields marked * are required."
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={close}>Cancel</Button>
-          <Button disabled={saving} onClick={() => void submit()}>{saving ? 'Creating...' : 'Create'}</Button>
+          <Button disabled={saving} onClick={() => void submit()}>{saving ? 'Creating...' : 'Create quotation'}</Button>
         </div>
       }
     >
-      <div className="space-y-4">
+      <div className="flex gap-6">
+      <FormSteps steps={steps} />
+      <div className="min-w-0 flex-1 space-y-4">
         <CompanyProfileWarning />
         {error != null && <ApiErrorNotice error={error} />}
-        <Field label="Customer">
-          <select
-            aria-label="Customer"
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            value={customerId} onChange={(e) => onCustomerChange(e.target.value)}
-          >
-            <option value="">Select a customer</option>
-            {customers.map((c) => <option key={c.id} value={c.id}>{c.customerName} ({c.customerId})</option>)}
-          </select>
-          <p className="mt-1 text-xs text-muted-foreground">The hire agreement number is allocated when the agreement is created.</p>
-          {touched && !customerId && <p className="mt-1 text-xs text-rose-600">Customer is required</p>}
-        </Field>
-        <SectionTitle>POC details</SectionTitle>
-        {customerId && (
-          <p className="-mt-2 text-xs text-muted-foreground">Filled in from the customer. Change them if the contact for this quotation is someone else.</p>
-        )}
-        <PocDetailsFields value={details} onChange={setDetails} showErrors={touched || !!customerId} />
-        <Field label="Salesperson"><Input value={salesperson} readOnly /></Field>
-        <Field label="Expected Revenue (AED)" required>
-          <Input type="number" min={0} aria-label="Expected Revenue (AED)" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          {touched && !(Number(amount) > 0) && <p className="mt-1 text-xs text-rose-600">Enter an amount above 0</p>}
-        </Field>
-        <Field label="Quotation expiry date">
-          <Input type="date" aria-label="Quotation expiry date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
-        </Field>
-        <Field label="Fleet" required>
-          <select
-            aria-label="Fleet"
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            value={machineId} onChange={(e) => setMachineId(e.target.value)}
-          >
-            <option value="">{machines.isLoading ? 'Loading fleet...' : 'Select a fleet'}</option>
-            {fleetOptions.map((m) => <option key={m.id} value={m.id}>{m.fleetNo || m.assetNumber} · {m.make} {m.model}</option>)}
-          </select>
-          {touched && !machineId && <p className="mt-1 text-xs text-rose-600">Fleet is required</p>}
-        </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Start date"><Input type="date" aria-label="Start date" value={hireStartDate} onChange={(e) => setHireStartDate(e.target.value)} /></Field>
-          <Field label="End date">
-            <Input type="date" aria-label="End date" min={hireStartDate || undefined} value={hireEndDate} onChange={(e) => setHireEndDate(e.target.value)} />
-          </Field>
-        </div>
-        {hireStartDate && hireEndDate && !datesOk && <p role="alert" className="text-xs text-destructive">End date must be on or after the start date.</p>}
-        {touched && (!hireStartDate || !hireEndDate) && <p className="text-xs text-rose-600">Start date and end date are required</p>}
-        <Field label="Notes"><Textarea value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
-        <SectionTitle>Sales details</SectionTitle>
-        <SalesDetailsFields value={details} onChange={setDetails} />
+
+        <FormSection id="nq-customer" step={1} title="Customer details" columns={1}>
+          <FormField label="Customer" required error={touched && !customerId ? 'Customer is required' : null}
+            hint="The hire agreement number is allocated when the agreement is created.">
+            <select aria-label="Customer" className={`${SELECT_CLASS} ${invalid(touched && !customerId)}`}
+              value={customerId} onChange={(e) => onCustomerChange(e.target.value)}>
+              <option value="">Select a customer</option>
+              {customers.map((c) => <option key={c.id} value={c.id}>{c.customerName}</option>)}
+            </select>
+          </FormField>
+        </FormSection>
+
+        <FormSection id="nq-poc" step={2} title="POC details" columns={1}
+          description={customerId
+            ? 'Filled in from the customer. Change them if the contact for this quotation is someone else.'
+            : 'Choose the customer first; its contact person, phone and email are filled in for you.'}>
+          <PocDetailsFields value={details} onChange={setDetails} showErrors={touched || !!customerId} />
+        </FormSection>
+
+        <FormSection id="nq-fleet" step={3} title="Machine and hire period" columns={2}
+          description="Only machines that can be hired are listed."
+          aside={days > 0 ? <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">{days} day{days === 1 ? '' : 's'}</span> : undefined}>
+          <FormField label="Fleet" required full error={touched && !machineId ? 'Fleet is required' : null}>
+            <select aria-label="Fleet" className={`${SELECT_CLASS} ${invalid(touched && !machineId)}`}
+              value={machineId} onChange={(e) => setMachineId(e.target.value)}>
+              <option value="">{machines.isLoading ? 'Loading fleet...' : 'Select a fleet'}</option>
+              {fleetOptions.map((m) => <option key={m.id} value={m.id}>{m.fleetNo || m.assetNumber} · {m.make} {m.model}</option>)}
+            </select>
+          </FormField>
+          <FormField label="Start date" required>
+            <Input type="date" aria-label="Start date" value={hireStartDate} className={invalid(touched && !hireStartDate)}
+              onChange={(e) => setHireStartDate(e.target.value)} />
+          </FormField>
+          <FormField label="End date" required>
+            <Input type="date" aria-label="End date" min={hireStartDate || undefined} value={hireEndDate}
+              className={invalid((touched && !hireEndDate) || (hireStartDate && hireEndDate && !datesOk))}
+              onChange={(e) => setHireEndDate(e.target.value)} />
+          </FormField>
+          {hireStartDate && hireEndDate && !datesOk && (
+            <p role="alert" className="text-xs font-medium text-rose-600 sm:col-span-full">End date must be on or after the start date.</p>
+          )}
+          {touched && (!hireStartDate || !hireEndDate) && (
+            <p className="text-xs font-medium text-rose-600 sm:col-span-full">Start date and end date are required</p>
+          )}
+        </FormSection>
+
+        <FormSection id="nq-value" step={4} title="Value and validity" columns={2}>
+          <FormField label="Expected Revenue (AED)" required error={touched && !(Number(amount) > 0) ? 'Enter an amount above 0' : null}>
+            <div className="relative">
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-xs font-medium text-muted-foreground">AED</span>
+              <Input type="number" min={0} aria-label="Expected Revenue (AED)" value={amount} placeholder="0.00"
+                className={cn('pl-12', invalid(touched && !(Number(amount) > 0)))} onChange={(e) => setAmount(e.target.value)} />
+            </div>
+          </FormField>
+          <FormField label="Quotation expiry date" hint="After this date the price is no longer guaranteed.">
+            <Input type="date" aria-label="Quotation expiry date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+          </FormField>
+          <FormField label="Salesperson"><Input value={salesperson} readOnly className="bg-muted/50" /></FormField>
+          <FormField label="Notes" full>
+            <Textarea value={notes} placeholder="Anything the customer or the team should know" onChange={(e) => setNotes(e.target.value)} />
+          </FormField>
+        </FormSection>
+
+        <FormSection id="nq-sales" step={5} title="Sales details" columns={1} description="Optional. Helps forecasting in the pipeline."
+          aside={<span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Optional</span>}>
+          <SalesDetailsFields value={details} onChange={setDetails} />
+        </FormSection>
+      </div>
       </div>
     </SlideOver>
   );
 }
 function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <label className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {label}{required && <span className="text-rose-500"> *</span>}
-      </label>
-      {children}
-    </div>
-  );
+  return <FormField label={label} required={required}>{children}</FormField>;
 }
 

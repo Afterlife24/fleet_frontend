@@ -41,9 +41,9 @@ export interface AppDef {
 export const APPS: AppDef[] = [
   // â”€â”€ Dashboard (activatable like every other app) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   {
-    id: 'dashboard', name: 'Dashboard', summary: 'Operations overview & KPIs',
+    id: 'dashboard', name: 'Dashboard', summary: 'Today: what needs doing now, plus the fleet overview',
     icon: BarChart3, category: 'Operations', color: '#6366f1',
-    paths: ['/'], labels: ['Dashboard'],
+    paths: ['/', '/overview'], labels: ['Today', 'Fleet overview'],
   },
 
   // â”€â”€ Operations apps (toggleable) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€

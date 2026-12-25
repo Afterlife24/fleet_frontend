@@ -49,6 +49,12 @@ describe('Branches page (API)', () => {
     api.update.mockResolvedValue(branchDto('b-2', 'Old Yard'));
     renderScreen(<BranchesPage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Archive Dubai Yard' }));
+    // Archiving asks first; Keep (cancel) changes nothing.
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('confirm-dialog')).toBeNull());
+    expect(api.archive).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Dubai Yard' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive branch' }));
     await waitFor(() => expect(api.archive).toHaveBeenCalledWith('b-1', 1));
     fireEvent.click(screen.getByRole('button', { name: 'Reactivate Old Yard' }));
     await waitFor(() => expect(api.update).toHaveBeenCalledWith('b-2', 1, { active: true }));

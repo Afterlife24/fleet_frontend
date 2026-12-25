@@ -9,7 +9,8 @@ import {
 import { completeSignup, devSignup, type SignupCompany } from '@/services/api/signup';
 import { COUNTRIES, passwordProblem } from '@/constants/companyProfile';
 import { BRAND } from '@/constants/brand';
-import { BrandLogo } from '@/components/common/BrandLogo';
+import { AuthShell } from './AuthShell';
+import { AUTH_INPUT } from './authStyles';
 import { cn } from '@/lib/utils';
 import {
   AlertCircle, ArrowLeft, ArrowRight, Building2, Eye, EyeOff, FileBadge, Hash, Loader2, Lock, Mail, MapPin, Phone,
@@ -24,8 +25,7 @@ const EMPTY_COMPANY: SignupCompany = {
   name: '', tradeLicense: '', taxRegistrationNo: '', address: '', city: '', countryCode: 'AE', phone: '', email: '',
 };
 
-const inputClass =
-  'h-11 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60';
+const inputClass = `${AUTH_INPUT} disabled:cursor-not-allowed disabled:opacity-60`;
 
 /** A readable message for a sign-up failure from Cognito or the API. */
 function signupError(err: unknown): string {
@@ -263,7 +263,7 @@ export function SignupPage() {
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={() => { setError(''); setStep('account'); }} disabled={busy}
-              className="flex h-11 items-center justify-center gap-1 rounded-lg border border-border px-4 text-sm font-medium hover:bg-muted disabled:opacity-60">
+              className="flex h-11 items-center justify-center gap-1 rounded-lg border border-input bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted disabled:opacity-60">
               <ArrowLeft className="h-4 w-4" /> Back
             </button>
             <PrimaryButton busy={busy}>{production ? 'Create account' : 'Create company'} <ArrowRight className="h-4 w-4" /></PrimaryButton>
@@ -294,19 +294,7 @@ export function SignupPage() {
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 p-4 dark:bg-slate-950">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-40 -top-40 h-[32rem] w-[32rem] rounded-full blur-3xl" style={{ background: `radial-gradient(circle, ${BRAND.colors.primary}33, transparent 70%)` }} />
-        <div className="absolute -bottom-40 -right-40 h-[32rem] w-[32rem] rounded-full blur-3xl" style={{ background: `radial-gradient(circle, ${BRAND.colors.accent}33, transparent 70%)` }} />
-      </div>
-      <div className="relative z-10 w-full max-w-lg">
-        <div className="mb-6 flex justify-center"><BrandLogo size="lg" subtitle={BRAND.tagline} /></div>
-        <div className="rounded-2xl border border-border/60 bg-card/80 p-8 shadow-xl shadow-slate-900/5 backdrop-blur">{children}</div>
-        <p className="mt-4 text-center text-xs text-muted-foreground/70">© {BRAND.year} {BRAND.name}. All rights reserved.</p>
-      </div>
-    </div>
-  );
+  return <AuthShell wide>{children}</AuthShell>;
 }
 
 /** Step indicator: numbered labels and a bar filled up to the current step. */
@@ -350,7 +338,7 @@ function Field({ label, htmlFor, icon: Icon, hint, children }: {
 function PrimaryButton({ busy, children }: { busy: boolean; children: React.ReactNode }) {
   return (
     <button type="submit" disabled={busy}
-      className="flex h-11 flex-1 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
+      className="flex h-11 w-full flex-1 items-center justify-center gap-2 rounded-lg text-sm font-semibold text-white shadow-md shadow-primary/25 transition-[opacity,transform] hover:opacity-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:opacity-60"
       style={{ background: `linear-gradient(135deg, ${BRAND.colors.primary}, ${BRAND.colors.accent})` }}>
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : children}
     </button>

@@ -4,7 +4,8 @@ import { useAuthStore, getLandingPage, type UserRole } from '@/store/authStore';
 import { DEMO_COMPANY_NAME, DEMO_LOGIN_PASSWORD, demoLogins, type DemoLogin } from '@/constants/demoLogins';
 import { configuredAuthMode } from '@/services/api/session';
 import { BRAND } from '@/constants/brand';
-import { BrandLogo } from '@/components/common/BrandLogo';
+import { AuthShell } from './AuthShell';
+import { AUTH_INPUT } from './authStyles';
 import { Lock, Mail, Eye, EyeOff, ArrowRight, AlertCircle, Loader2, ChevronDown, PlayCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -64,21 +65,8 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 p-4 dark:bg-slate-950">
-      {/* Soft ambient background */}
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-40 -top-40 h-[32rem] w-[32rem] rounded-full blur-3xl" style={{ background: `radial-gradient(circle, ${BRAND.colors.primary}33, transparent 70%)` }} />
-        <div className="absolute -bottom-40 -right-40 h-[32rem] w-[32rem] rounded-full blur-3xl" style={{ background: `radial-gradient(circle, ${BRAND.colors.accent}33, transparent 70%)` }} />
-      </div>
-
-      <div className="relative z-10 w-full max-w-md">
-        {/* Logo above card */}
-        <div className="mb-6 flex justify-center">
-          <BrandLogo size="lg" subtitle={BRAND.tagline} />
-        </div>
-
-        {/* Card */}
-        <div className="rounded-2xl border border-border/60 bg-card/80 p-8 shadow-xl shadow-slate-900/5 backdrop-blur">
+    <AuthShell>
+        <div>
           <div className="mb-6 text-center">
             <h2 className="text-2xl font-semibold tracking-tight text-foreground">Welcome back</h2>
             <p className="mt-1 text-sm text-muted-foreground">Sign in to your {BRAND.name} workspace</p>
@@ -96,7 +84,7 @@ export function LoginPage() {
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" required
-                  className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-3 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+                  className={AUTH_INPUT} />
               </div>
             </div>
 
@@ -108,15 +96,15 @@ export function LoginPage() {
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <input id="password" type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" required
-                  className="h-11 w-full rounded-lg border border-input bg-background pl-9 pr-9 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
-                <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground">
+                  className={cn(AUTH_INPUT, 'pr-9')} />
+                <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded text-muted-foreground hover:text-foreground">
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
 
             <button type="submit" disabled={loading}
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90 disabled:opacity-60"
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-lg text-sm font-semibold text-white shadow-md shadow-primary/25 transition-[opacity,transform] hover:opacity-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 disabled:opacity-60"
               style={{ background: `linear-gradient(135deg, ${BRAND.colors.primary}, ${BRAND.colors.accent})` }}>
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Sign In <ArrowRight className="h-4 w-4" /></>}
             </button>
@@ -135,7 +123,7 @@ export function LoginPage() {
                 <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition-transform', demoOpen && 'rotate-180')} />
               </button>
               {demoOpen && (
-                <div className="absolute bottom-full left-0 z-20 mb-2 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-xl">
+                <div className="absolute bottom-full left-0 z-20 mb-2 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-pop">
                   <p className="px-2 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{DEMO_COMPANY_NAME} · demo company · password {DEMO_LOGIN_PASSWORD}</p>
                   {demoLogins.map((acct) => (
                     <button
@@ -152,15 +140,12 @@ export function LoginPage() {
               )}
             </div>
           </div>}
+          {/* Self sign-up (SaaS): a new company registers itself; staff are added by their company owner. */}
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            New company?{' '}
+            <Link to="/signup" className="font-semibold text-primary hover:underline">Create an account</Link>
+          </p>
         </div>
-
-        {/* Self sign-up (SaaS): a new company registers itself; staff are added by their company owner. */}
-        <p className="mt-6 text-center text-sm text-muted-foreground">
-          New company?{' '}
-          <Link to="/signup" className="font-semibold text-primary hover:underline">Create an account</Link>
-        </p>
-        <p className="mt-2 text-center text-xs text-muted-foreground/70">© {BRAND.year} {BRAND.name}. All rights reserved.</p>
-      </div>
-    </div>
+    </AuthShell>
   );
 }

@@ -94,7 +94,7 @@ export function DevFixtureBadge() {
     <span
       data-testid="dev-fixture-badge"
       title="Signed in with the development fixture identity"
-      className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800"
+      className="inline-flex items-center gap-1 rounded-full border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-300"
     >
       <ShieldCheck className="h-3 w-3" />Dev Fixture Auth
     </span>

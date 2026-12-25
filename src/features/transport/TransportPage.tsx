@@ -139,7 +139,8 @@ function TransportBoard() {
                 <button
                   key={job.id}
                   onClick={() => { setActionError(null); setSelectedId(job.id); }}
-                  className="flex w-full items-center gap-3 rounded-lg border border-border p-3 text-left transition-colors hover:border-primary/40 hover:bg-muted/30"
+                  aria-current={job.id === selectedId || undefined}
+                  className={cn('flex w-full items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card text-left transition-colors hover:border-primary/40 hover:bg-muted/30', job.id === selectedId && 'border-primary/50 bg-accent/60')}
                 >
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-muted">
                     <Truck className="h-5 w-5 text-muted-foreground" />
@@ -168,7 +169,7 @@ function TransportBoard() {
             {filteredDrivers.slice(0, 8).map((driver) => {
               const driverJobs = filteredJobs.filter((j) => j.driverId === driver.id && j.status !== 'Completed');
               return (
-                <div key={driver.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
+                <div key={driver.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card">
                   <Avatar name={driver.name} color="#0ea5e9" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-foreground">{driver.name}</p>
@@ -190,7 +191,7 @@ function TransportBoard() {
         <h3 className="mb-3 text-sm font-semibold text-foreground">Truck Fleet</h3>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {filteredTrucks.slice(0, 12).map((truck) => (
-            <div key={truck.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
+            <div key={truck.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-muted">
                 <Truck className="h-4 w-4 text-muted-foreground" />
               </div>
@@ -217,7 +218,7 @@ function TransportBoard() {
               {actionError != null && <ApiErrorNotice error={actionError} onReload={reload} />}
               <div className="flex items-center gap-2">
                 <Select disabled={busy} value="" onValueChange={assignDriver}>
-                  <SelectTrigger className="flex-1"><SelectValue placeholder={selected.driverName ? `Driver: ${selected.driverName} (reassign...)` : 'Assign Driver...'} /></SelectTrigger>
+                  <SelectTrigger className="flex-1 max-sm:h-11"><SelectValue placeholder={selected.driverName ? `Driver: ${selected.driverName} (reassign...)` : 'Assign Driver...'} /></SelectTrigger>
                   <SelectContent>
                     {filteredDrivers.map((d) => (
                       <SelectItem key={d.id} value={d.id}>{d.name} · {d.branchName}</SelectItem>
@@ -227,7 +228,7 @@ function TransportBoard() {
               </div>
               <div className="flex items-center gap-2">
                 <Select disabled={busy || NEXT_STATUS[selected.status].length === 0} value="" onValueChange={(v) => setStatus(v as TransportJobStatusValue)}>
-                  <SelectTrigger className="flex-1"><SelectValue placeholder={NEXT_STATUS[selected.status].length === 0 ? `Status: ${selected.status}` : 'Update Status...'} /></SelectTrigger>
+                  <SelectTrigger className="flex-1 max-sm:h-11"><SelectValue placeholder={NEXT_STATUS[selected.status].length === 0 ? `Status: ${selected.status}` : 'Update Status...'} /></SelectTrigger>
                   <SelectContent>
                     {NEXT_STATUS[selected.status].map((s) => (
                       <SelectItem key={s} value={s}>{s}</SelectItem>

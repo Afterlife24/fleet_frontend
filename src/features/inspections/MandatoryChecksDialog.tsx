@@ -275,7 +275,7 @@ export function MandatoryChecksDialog({ open, onClose }: MandatoryChecksDialogPr
 
               {/* MECHANICAL WORK — 16 items */}
               <div className="px-3 pt-2">
-                <p className="text-xs font-bold text-sky-700 dark:text-sky-400 py-1 uppercase tracking-wide">
+                <p className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
                   Mechanical Work
                 </p>
                 {mechanicalItems.map(item => (
@@ -283,8 +283,8 @@ export function MandatoryChecksDialog({ open, onClose }: MandatoryChecksDialogPr
                 ))}
 
                 {/* DTI measured values — shown after m14 */}
-                <div className="my-3 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 rounded-lg">
-                  <p className="text-xs font-semibold text-amber-900 dark:text-amber-100 mb-2">
+                <div className="my-3 p-3 bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                  <p className="text-xs font-semibold text-foreground mb-2">
                     DTI Test Measured Values (Record for machines &gt;20m)
                   </p>
                   <div className="grid grid-cols-2 gap-4">
@@ -314,7 +314,7 @@ export function MandatoryChecksDialog({ open, onClose }: MandatoryChecksDialogPr
 
               {/* ELECTRICAL JOBS — 12 items */}
               <div className="px-3 pt-2">
-                <p className="text-xs font-bold text-sky-700 dark:text-sky-400 py-1 uppercase tracking-wide">
+                <p className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
                   Electrical Jobs
                 </p>
                 {electricalItems.map(item => (
@@ -322,8 +322,8 @@ export function MandatoryChecksDialog({ open, onClose }: MandatoryChecksDialogPr
                 ))}
 
                 {/* Electrical measured values */}
-                <div className="my-3 p-3 bg-violet-50 dark:bg-violet-950/20 border border-violet-200 rounded-lg">
-                  <p className="text-xs font-semibold text-violet-900 dark:text-violet-100 mb-3">
+                <div className="my-3 p-3 bg-violet-50 dark:bg-violet-950/20 border border-violet-200 dark:border-violet-800 rounded-lg">
+                  <p className="text-xs font-semibold text-foreground mb-3">
                     Electrical Measured Values (Record actual readings)
                   </p>
                   <div className="grid grid-cols-3 gap-4 mb-3">
@@ -372,7 +372,7 @@ export function MandatoryChecksDialog({ open, onClose }: MandatoryChecksDialogPr
 
               {/* PAINTERS — 5 items */}
               <div className="px-3 pt-2 pb-3">
-                <p className="text-xs font-bold text-sky-700 dark:text-sky-400 py-1 uppercase tracking-wide">
+                <p className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
                   Painters
                 </p>
                 {paintersItems.map(item => (

@@ -10,6 +10,7 @@ import {
 import { MACHINE_DOCUMENT_TYPES, type MachineDocumentType } from '@/types/api';
 import { formatDate } from '@/utils/format';
 import { toastSuccess } from '@/lib/toast-helper';
+import { confirmAction } from '@/lib/confirm';
 
 const ACCEPT = 'application/pdf,image/png,image/jpeg';
 
@@ -48,7 +49,7 @@ export function MachineDocumentsSection({ machineId }: { machineId: string }) {
       <div className="space-y-2">
         {docs.data?.items.length === 0 && <p className="py-2 text-sm text-muted-foreground">No documents.</p>}
         {docs.data?.items.map((doc) => (
-          <div key={doc.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
+          <div key={doc.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card">
             <FileText className="h-5 w-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-foreground">{doc.name}</p>
@@ -56,7 +57,13 @@ export function MachineDocumentsSection({ machineId }: { machineId: string }) {
             </div>
             <Button
               variant="ghost" size="sm" disabled={deactivate.isPending}
-              onClick={() => deactivate.mutate({ docId: doc.id, rowVersion: doc.rowVersion }, { onError: setError })}
+              onClick={async () => {
+                if (!(await confirmAction({
+                  title: `Deactivate ${doc.name}?`, tone: 'danger', confirmLabel: 'Deactivate',
+                  description: 'It is hidden from this machine. The file is kept.',
+                }))) return;
+                deactivate.mutate({ docId: doc.id, rowVersion: doc.rowVersion }, { onError: setError });
+              }}
             >
               Deactivate
             </Button>
@@ -64,10 +71,10 @@ export function MachineDocumentsSection({ machineId }: { machineId: string }) {
         ))}
       </div>
       {error != null && <ApiErrorNotice className="mt-2" error={error} onReload={() => void docs.refetch()} />}
-      <div className="mt-3 grid grid-cols-1 gap-2 rounded-md border border-border p-3 sm:grid-cols-2">
+      <div className="mt-3 grid grid-cols-1 gap-2 rounded-xl border border-border bg-card p-3 shadow-card sm:grid-cols-2">
         <Input placeholder="Document name" aria-label="Document name" value={name} onChange={(e) => setName(e.target.value)} />
         <select
-          aria-label="Document type" className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+          aria-label="Document type" className="h-9 rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 px-3 text-sm"
           value={type} onChange={(e) => setType(e.target.value as MachineDocumentType)}
         >
           {MACHINE_DOCUMENT_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}

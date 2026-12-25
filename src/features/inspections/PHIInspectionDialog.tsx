@@ -280,8 +280,8 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
             >
               {['Pass', 'Fail', 'N/A'].map(opt => (
                 <div key={opt} className="flex items-center gap-1">
-                  <RadioGroupItem value={opt} id={`${itemKey}-v-${opt}`} className="h-3 w-3" />
-                  <Label htmlFor={`${itemKey}-v-${opt}`} className={`text-xs cursor-pointer ${opt === 'Pass' ? 'text-emerald-700' : opt === 'Fail' ? 'text-rose-700' : 'text-muted-foreground'}`}>{opt}</Label>
+                  <RadioGroupItem value={opt} id={`${itemKey}-v-${opt}`} className="h-3 w-3 max-sm:h-5 max-sm:w-5" />
+                  <Label htmlFor={`${itemKey}-v-${opt}`} className={`text-xs cursor-pointer max-sm:py-2 ${opt === 'Pass' ? 'text-emerald-700' : opt === 'Fail' ? 'text-rose-700' : 'text-muted-foreground'}`}>{opt}</Label>
                 </div>
               ))}
             </RadioGroup>
@@ -295,8 +295,8 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
             >
               {['Pass', 'Fail', 'N/A'].map(opt => (
                 <div key={opt} className="flex items-center gap-1">
-                  <RadioGroupItem value={opt} id={`${itemKey}-f-${opt}`} className="h-3 w-3" />
-                  <Label htmlFor={`${itemKey}-f-${opt}`} className={`text-xs cursor-pointer ${opt === 'Pass' ? 'text-emerald-700' : opt === 'Fail' ? 'text-rose-700' : 'text-muted-foreground'}`}>{opt}</Label>
+                  <RadioGroupItem value={opt} id={`${itemKey}-f-${opt}`} className="h-3 w-3 max-sm:h-5 max-sm:w-5" />
+                  <Label htmlFor={`${itemKey}-f-${opt}`} className={`text-xs cursor-pointer max-sm:py-2 ${opt === 'Pass' ? 'text-emerald-700' : opt === 'Fail' ? 'text-rose-700' : 'text-muted-foreground'}`}>{opt}</Label>
                 </div>
               ))}
             </RadioGroup>
@@ -331,19 +331,19 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
 
             {/* MANDATORY 4 PHOTOS BEFORE STARTING (REF-02) */}
-            <Card className="p-4 bg-rose-50 dark:bg-rose-950/20 border-rose-200">
+            <Card className="p-4 rounded-xl border-l-4 border-l-rose-500 bg-card shadow-card">
               <div className="flex items-start gap-2 mb-3">
                 <AlertTriangle className="h-5 w-5 text-rose-600 flex-shrink-0 mt-0.5" />
                 <div>
-                  <h3 className="text-sm font-semibold text-rose-900 dark:text-rose-100">
+                  <h3 className="text-sm font-semibold text-foreground">
                     MANDATORY: 4 Photos of Machine BEFORE Starting Inspection
                   </h3>
-                  <p className="text-xs text-rose-700 dark:text-rose-300">
+                  <p className="text-xs text-muted-foreground">
                     All sides must be photographed first. This is JA's own written rule (REF-02).
                   </p>
                 </div>
               </div>
-              <div className="grid grid-cols-4 gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {[
                   { name: 'photoFront', label: 'Front' },
                   { name: 'photoBack',  label: 'Back' },
@@ -351,12 +351,12 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
                   { name: 'photoRight', label: 'Right Side' },
                 ].map(p => (
                   <FormField key={p.name} control={form.control} name={p.name as any} render={({ field }) => (
-                    <FormItem className="border rounded-lg p-2 bg-white dark:bg-background">
+                    <FormItem className="border rounded-lg p-2 bg-card max-sm:p-3">
                       <FormLabel className="text-xs font-medium">{p.label}*</FormLabel>
                       <FormControl>
                         <Input type="file" accept="image/*" capture="environment"
                           onChange={(e) => field.onChange(e.target.files?.[0])}
-                          className="text-xs h-8" />
+                          className="text-xs h-8 max-sm:h-11 max-sm:py-2" />
                       </FormControl>
                       <FormMessage className="text-xs" />
                     </FormItem>
@@ -368,7 +368,7 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
             {/* INSPECTION HEADER (REF-02 Page 2 — 8 fields) */}
             <Card className="p-4 bg-muted/30">
               <h3 className="text-sm font-semibold mb-3">Inspection Header</h3>
-              <div className="grid grid-cols-4 gap-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
                 <FormField control={form.control} name="docNo" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Doc No.*</FormLabel>
@@ -450,7 +450,7 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
             </Card>
 
             {/* CHECKLIST TABLE — column headers */}
-            <div className="rounded-lg border overflow-hidden">
+            <div className="rounded-lg border overflow-hidden max-sm:overflow-x-auto max-sm:[&>*]:min-w-[640px]">
               <div className="grid grid-cols-12 gap-2 bg-muted px-3 py-2">
                 <div className="col-span-1 text-xs font-semibold">No.</div>
                 <div className="col-span-4 text-xs font-semibold">Inspection Item</div>
@@ -461,7 +461,7 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
 
               {/* SECTION 1 — Static Inspection */}
               <div className="px-3 pt-2">
-                <p className="text-xs font-bold text-sky-700 dark:text-sky-400 py-1 uppercase tracking-wide">
+                <p className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
                   Section 1 — Static Inspection
                 </p>
                 {section1Items.map(item => (
@@ -473,7 +473,7 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
 
               {/* SECTION 2 — Function Set */}
               <div className="px-3 pt-2">
-                <p className="text-xs font-bold text-sky-700 dark:text-sky-400 py-1 uppercase tracking-wide">
+                <p className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
                   Section 2 — Function Set
                 </p>
                 {section2Items.map(item => (
@@ -485,7 +485,7 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
 
               {/* SECTION 3 — Maintenance & Appearance */}
               <div className="px-3 pt-2 pb-3">
-                <p className="text-xs font-bold text-sky-700 dark:text-sky-400 py-1 uppercase tracking-wide">
+                <p className="pt-2 text-xs font-semibold uppercase tracking-[0.08em] text-primary">
                   Section 3 — Maintenance &amp; Appearance
                 </p>
                 {section3Items.map(item => (
@@ -495,8 +495,8 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
             </div>
 
             {/* FINAL APPROVAL (REF-02) */}
-            <Card className="p-4 bg-sky-50 dark:bg-sky-950/20 border-sky-200">
-              <h3 className="text-sm font-semibold text-sky-900 dark:text-sky-100 mb-4">Final Approval</h3>
+            <Card className="p-4 rounded-xl border-l-4 border-l-sky-500 bg-card shadow-card">
+              <h3 className="text-sm font-semibold text-foreground mb-4">Final Approval</h3>
 
               {/* Machine Ready for Rental */}
               <FormField control={form.control} name="machineReadyForRental" render={({ field }) => (
@@ -522,7 +522,7 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
                 </FormItem>
               )} />
 
-              <div className="grid grid-cols-3 gap-4 mb-4">
+              <div className="grid grid-cols-1 gap-4 mb-4 sm:grid-cols-3">
                 <FormField control={form.control} name="engineerNamePrint" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Engineer Name (Print)*</FormLabel>
@@ -540,16 +540,16 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
               </div>
 
               {/* Signatures */}
-              <div className="grid grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 <FormField control={form.control} name="engineerSignature" render={({ field }) => (
-                  <FormItem className="border rounded-lg p-3 bg-white dark:bg-background">
+                  <FormItem className="border rounded-lg p-3 bg-card">
                     <FormLabel className="text-xs font-medium text-muted-foreground uppercase">Engineer Signature</FormLabel>
                     <div className="flex items-center gap-2 mt-2">
                       <input
                         type="checkbox"
                         checked={field.value}
                         onChange={(e) => field.onChange(e.target.checked)}
-                        className="h-4 w-4"
+                        className="h-4 w-4 max-sm:h-5 max-sm:w-5"
                         id="eng-sig"
                       />
                       <Label htmlFor="eng-sig" className="text-sm cursor-pointer">
@@ -560,14 +560,14 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="workshopManagerSignature" render={({ field }) => (
-                  <FormItem className="border rounded-lg p-3 bg-white dark:bg-background">
+                  <FormItem className="border rounded-lg p-3 bg-card">
                     <FormLabel className="text-xs font-medium text-muted-foreground uppercase">Workshop Manager Signature</FormLabel>
                     <div className="flex items-center gap-2 mt-2">
                       <input
                         type="checkbox"
                         checked={field.value}
                         onChange={(e) => field.onChange(e.target.checked)}
-                        className="h-4 w-4"
+                        className="h-4 w-4 max-sm:h-5 max-sm:w-5"
                         id="wm-sig"
                       />
                       <Label htmlFor="wm-sig" className="text-sm cursor-pointer">
@@ -581,8 +581,8 @@ export function PHIInspectionDialog({ open, onClose }: PHIInspectionDialogProps)
             </Card>
 
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-              <Button type="submit" disabled={submitting}>
+              <Button type="button" variant="outline" className="max-sm:h-11 max-sm:w-full" onClick={onClose}>Cancel</Button>
+              <Button type="submit" className="max-sm:h-11 max-sm:w-full" disabled={submitting}>
                 {submitting ? 'Submitting...' : 'Complete PHI Inspection'}
               </Button>
             </DialogFooter>

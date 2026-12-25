@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { FormField, FormSection } from '@/components/common/FormLayout';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useOrgStore, type OrgAccount } from '@/store/orgStore';
 import { rolePageAccess, type UserRole } from '@/store/authStore';
@@ -62,7 +63,7 @@ export function TeamMemberDialog({ open, onClose, orgId, member }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEditing ? 'Edit Member' : 'Add Member'}</DialogTitle>
           <DialogDescription>
@@ -77,36 +78,31 @@ export function TeamMemberDialog({ open, onClose, orgId, member }: Props) {
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground">Name</label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Ahmed Khan" required />
-          </div>
+          <FormSection step={1} title="Sign-in details" description="Who the member is and the login they use to sign in.">
+            <FormField label="Name" htmlFor="tm-name" required full>
+              <Input id="tm-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ahmed Khan" required />
+            </FormField>
+            <FormField label="Email (used to sign in)" htmlFor="tm-email" required>
+              <Input id="tm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ahmed@yourcompany.com" required />
+            </FormField>
+            <FormField label="Password" htmlFor="tm-password" required hint="Share it with the member; they can sign in with it straight away.">
+              <Input id="tm-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="temp1234" required />
+            </FormField>
+          </FormSection>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground">Email (used to sign in)</label>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="ahmed@yourcompany.com" required />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground">Password</label>
-            <Input value={password} onChange={(e) => setPassword(e.target.value)} placeholder="temp1234" required />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium text-foreground">Department / Role</label>
+          <FormSection step={2} title="Department and branch" description="The department sets which apps the member can open.">
+            <FormField label="Department / Role" htmlFor="tm-role" required>
               <Select value={role} onValueChange={(v) => setRole(v as UserRole)}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="tm-role"><SelectValue /></SelectTrigger>
                 <SelectContent className="max-h-72">
                   {ROLE_OPTIONS.map((r) => <SelectItem key={r} value={r}>{r}</SelectItem>)}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="space-y-1.5">
-              <label className="text-sm font-medium text-foreground">Branch</label>
-              <Input value={branchName} onChange={(e) => setBranchName(e.target.value)} placeholder="Head Office" />
-            </div>
-          </div>
+            </FormField>
+            <FormField label="Branch" htmlFor="tm-branch">
+              <Input id="tm-branch" value={branchName} onChange={(e) => setBranchName(e.target.value)} placeholder="Head Office" />
+            </FormField>
+          </FormSection>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

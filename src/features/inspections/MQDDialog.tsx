@@ -6,12 +6,15 @@ import { Button } from '@/components/ui/button';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Card } from '@/components/ui/card';
+import { FormField as LayoutField, FormSection } from '@/components/common/FormLayout';
+import { invalid } from '@/components/common/formClasses';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import { ApiErrorNotice, describeApiError, errorText } from '@/components/common/ApiStatus';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
-import { Camera, CheckCircle2, Eye } from 'lucide-react';
+import { confirmAction } from '@/lib/confirm';
+import { Camera, CheckCircle2, ClipboardCheck, Eye } from 'lucide-react';
+import { RecordHeader } from '@/components/common/RecordHeader';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSubmission } from '@/hooks/useApiResources';
 import {
@@ -186,7 +189,7 @@ function PhotoSlot({ control, name, label, desc, stored, disabled }: {
         const done = !!stored || !!chosen;
         return (
         <FormItem
-          className={cn('relative border rounded-lg p-2 bg-white dark:bg-background', done && 'border-emerald-400 ring-1 ring-emerald-200')}
+          className={cn('relative border rounded-lg p-2 bg-card max-sm:p-3', done && 'border-emerald-400 ring-1 ring-emerald-200')}
           data-testid={`photo-slot-${name}`} data-state={stored ? 'uploaded' : chosen ? 'selected' : 'empty'}
         >
           {done && (
@@ -202,13 +205,13 @@ function PhotoSlot({ control, name, label, desc, stored, disabled }: {
           <p className="text-xs text-muted-foreground mb-1">{desc}</p>
           {stored ? (
             <Button
-              type="button" variant="outline" size="sm" className="h-8 w-full text-xs"
+              type="button" variant="outline" size="sm" className="h-8 w-full text-xs max-sm:h-11"
               onClick={() => { openStoredFile(stored.fileId).catch((err) => toastError(errorText(err))); }}
             >
               <Eye className="mr-1 h-3 w-3" /> View photo
             </Button>
           ) : disabled ? (
-            <p className="flex h-8 items-center text-xs text-muted-foreground">No photo</p>
+            <p className="flex h-8 items-center text-xs text-muted-foreground max-sm:h-11">No photo</p>
           ) : (
             <>
               <FormControl>
@@ -218,7 +221,7 @@ function PhotoSlot({ control, name, label, desc, stored, disabled }: {
                   capture="environment"
                   aria-label={`${label} photo`}
                   onChange={(e) => field.onChange(e.target.files?.[0])}
-                  className="text-xs h-8"
+                  className="text-xs h-8 max-sm:h-11 max-sm:py-2"
                 />
               </FormControl>
               {chosen && <p className="mt-1 truncate text-[10px] text-emerald-700" title={chosen.name}>{chosen.name} (stored when you save)</p>}
@@ -235,7 +238,7 @@ function PhotoSlot({ control, name, label, desc, stored, disabled }: {
 /** "3 of 10 photos" for a stage: stored plus chosen. */
 function PhotoCount({ count, total }: { count: number; total: number }) {
   return (
-    <span className={cn('ml-auto rounded-full px-2 py-0.5 text-xs font-medium', count > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-muted text-muted-foreground')}>
+    <span className={cn('ml-auto rounded-full px-2 py-0.5 text-xs font-medium', count > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300' : 'bg-muted text-muted-foreground')}>
       {count > 0 && <CheckCircle2 className="mr-1 inline h-3 w-3" />}{count} of {total} photos
     </span>
   );
@@ -334,10 +337,14 @@ export function MQDDialog({ open, onClose, record, onSaved, onOpenExisting }: MQ
       }
       if (missing) return;
     }
-    if (completing && !window.confirm('After completing, this MQD cannot be edited. Complete now?')) return;
-    if (!completing && !onHireSaved && !window.confirm(
-      'After saving, the On Hire details and images are locked: images can only be viewed, not changed. Save now?',
-    )) return;
+    if (completing && !(await confirmAction({
+      title: 'Complete this MQD?', tone: 'danger', confirmLabel: 'Complete MQD',
+      description: 'After completing, this MQD cannot be edited. Complete now?',
+    }))) return;
+    if (!completing && !onHireSaved && !(await confirmAction({
+      title: 'Save and lock On Hire?', confirmLabel: 'Save On Hire',
+      description: 'After saving, the On Hire details and images are locked: images can only be viewed, not changed. Save now?',
+    }))) return;
     const badPhoto = photos.find((p) => !PHOTO_MIME.includes(p.file.type));
     if (badPhoto) {
       form.setError(badPhoto.key as keyof MQDFormData, { message: 'Photos must be PNG or JPEG images' });
@@ -451,46 +458,65 @@ export function MQDDialog({ open, onClose, record, onSaved, onOpenExisting }: MQ
             Step 2, Off Hire: when the machine returns, add the return photos and details, then Complete MQD (locks everything).
           </DialogDescription>
         </DialogHeader>
+        {record && (
+          <RecordHeader
+            icon={ClipboardCheck}
+            title={record.number}
+            status={locked ? 'Completed' : 'Draft'}
+            subtitle={stage === 'collection' ? 'Collection (return) MQD'
+              : stage === 'onHire' ? 'Next: On Hire photos and details, then Save'
+                : stage === 'offHire' ? 'Next: Off Hire photos and details, then Complete MQD'
+                  : 'Locked: view only'}
+            facts={[
+              { label: 'Customer', value: record.hirer || record.customerName || '—' },
+              { label: 'Fleet', value: record.fleetNo || '—' },
+              { label: 'Date', value: record.date || '—' },
+              { label: 'Site', value: record.site || '—' },
+            ]}
+            primary={stage === 'onHire' || stage === 'offHire' ? (
+              <Button
+                type="button" size="sm" variant="secondary" className="max-sm:h-11 max-sm:w-full"
+                onClick={() => document.getElementById(stage === 'offHire' ? 'mqd-offhire-photos' : 'mqd-onhire-photos')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })}
+              >
+                <Camera className="mr-1 h-4 w-4" />{stage === 'offHire' ? 'Go to Off Hire photos' : 'Go to On Hire photos'}
+              </Button>
+            ) : undefined}
+          />
+        )}
         {stage !== 'collection' && (
           <ol className="flex flex-wrap gap-2 text-xs" data-testid="mqd-stage">
-            <li className={cn('rounded-full border px-2.5 py-1', stage === 'onHire' ? 'border-amber-300 bg-amber-50 font-semibold text-amber-900' : 'border-emerald-200 bg-emerald-50 text-emerald-800')}>
+            <li className={cn('rounded-full border px-2.5 py-1', stage === 'onHire' ? 'border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 font-semibold text-amber-900 dark:text-amber-300' : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300')}>
               {stage === 'onHire' ? '1. On Hire photos and details' : <><CheckCircle2 className="mr-1 inline h-3 w-3" />1. On Hire saved</>}
             </li>
-            <li className={cn('rounded-full border px-2.5 py-1', stage === 'offHire' ? 'border-rose-300 bg-rose-50 font-semibold text-rose-900' : stage === 'completed' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'text-muted-foreground')}>
+            <li className={cn('rounded-full border px-2.5 py-1', stage === 'offHire' ? 'border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 font-semibold text-rose-900 dark:text-rose-300' : stage === 'completed' ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300' : 'text-muted-foreground')}>
               {stage === 'completed' ? <><CheckCircle2 className="mr-1 inline h-3 w-3" />2. Off Hire done</> : stage === 'offHire' ? '2. Waiting for the Off Hire photos and details' : '2. Off Hire (after On Hire is saved)'}
             </li>
           </ol>
         )}
         {locked && (
-          <div role="status" data-testid="mqd-completed" className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">
+          <div role="status" data-testid="mqd-completed" className="rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 p-3 text-sm text-emerald-800 dark:text-emerald-300">
             Completed{record?.completedAt ? ` · ${new Date(record.completedAt).toLocaleString()}` : ''}
             {record?.completedByName ? ` · ${record.completedByName}` : ''}. This MQD is locked and cannot be edited.
           </div>
         )}
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             {/* A completed MQD is read-only: the fieldset disables every input, select, checkbox and photo picker. */}
-            <fieldset disabled={locked || onHireSaved} className="space-y-6">
+            <fieldset disabled={locked || onHireSaved} className="space-y-4">
             {/* HEADER */}
-            <Card className="p-4 bg-muted/30">
-              <h3 className="text-sm font-semibold mb-3">Header Information</h3>
-              <div className="grid grid-cols-3 gap-4">
-                <FormField control={form.control} name="date" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Date*</FormLabel>
-                    <FormControl><Input type="date" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
+            <FormSection step={1} title="Header Information" description="The booking this MQD belongs to, the report date and the customer." columns={3}>
+                <FormField control={form.control} name="date" render={({ field, fieldState }) => (
+                  <LayoutField label="Date" htmlFor="mqd-date" required error={fieldState.error?.message}>
+                    <Input id="mqd-date" type="date" className={cn('max-sm:h-11', invalid(fieldState.error))} {...field} />
+                  </LayoutField>
                 )} />
                 {record?.phase === 'COLLECTION' && (
-                  <div className="space-y-2">
-                    <span className="text-sm font-medium">Phase</span>
+                  <LayoutField label="Phase">
                     <p className="flex h-9 items-center text-sm" data-testid="mqd-phase">Collection (return)</p>
-                  </div>
+                  </LayoutField>
                 )}
-                <FormField control={form.control} name="bookingId" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Booking*</FormLabel>
+                <FormField control={form.control} name="bookingId" render={({ field, fieldState }) => (
+                  <LayoutField label="Booking" htmlFor="mqd-booking" required error={fieldState.error?.message}>
                     <Select
                       onValueChange={(v) => {
                         field.onChange(v);
@@ -501,9 +527,7 @@ export function MQDDialog({ open, onClose, record, onSaved, onOpenExisting }: MQ
                       value={field.value ?? ''}
                       disabled={!!record}
                     >
-                      <FormControl>
-                        <SelectTrigger><SelectValue placeholder="Select booking" /></SelectTrigger>
-                      </FormControl>
+                      <SelectTrigger id="mqd-booking" className={cn('max-sm:h-11', invalid(fieldState.error))}><SelectValue placeholder="Select booking" /></SelectTrigger>
                       <SelectContent>
                         {bookings.map(b => (
                           <SelectItem key={b.id} value={b.id}>
@@ -512,58 +536,43 @@ export function MQDDialog({ open, onClose, record, onSaved, onOpenExisting }: MQ
                         ))}
                       </SelectContent>
                     </Select>
-                    <FormMessage />
-                  </FormItem>
+                  </LayoutField>
                 )} />
                 {phase === 'COLLECTION' && (
-                  <FormField control={form.control} name="collectionNoteId" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Collection Note*</FormLabel>
+                  <FormField control={form.control} name="collectionNoteId" render={({ field, fieldState }) => (
+                    <LayoutField label="Collection Note" htmlFor="mqd-collection-note" required error={fieldState.error?.message}>
                       <Select onValueChange={field.onChange} value={field.value ?? ''} disabled={!!record}>
-                        <FormControl>
-                          <SelectTrigger><SelectValue placeholder="Select collection note" /></SelectTrigger>
-                        </FormControl>
+                        <SelectTrigger id="mqd-collection-note" className={cn('max-sm:h-11', invalid(fieldState.error))}><SelectValue placeholder="Select collection note" /></SelectTrigger>
                         <SelectContent>
                           {noteOptions.map(n => (
                             <SelectItem key={n.id} value={n.id}>{n.number}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
-                      <FormMessage />
-                    </FormItem>
+                    </LayoutField>
                   )} />
                 )}
-                <FormField control={form.control} name="hirer" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Hirer*</FormLabel>
-                    <FormControl>
-                      <ValueSelect
-                        ariaLabel="Hirer" value={field.value ?? ''} onChange={field.onChange} placeholder="Select the hirer"
-                        options={hirerOptions}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                <FormField control={form.control} name="hirer" render={({ field, fieldState }) => (
+                  <LayoutField label="Hirer" htmlFor="mqd-hirer" required error={fieldState.error?.message}
+                    hint="Filled in from the booking's customer.">
+                    <ValueSelect
+                      id="mqd-hirer" ariaLabel="Hirer" value={field.value ?? ''} onChange={field.onChange} placeholder="Select the hirer"
+                      options={hirerOptions}
+                    />
+                  </LayoutField>
                 )} />
-              </div>
-            </Card>
+            </FormSection>
             {/* PHOTO DOCUMENTATION: On Hire images. Stored images are view-only; pickers are off once On Hire is saved. */}
             </fieldset>
-            <Card className="p-4 bg-amber-50 dark:bg-amber-950/20 border-amber-200">
-              <div className="flex items-center gap-2 mb-3">
-                <Camera className="h-5 w-5 text-amber-700" />
-                <div className="flex-1">
-                  <h3 className="flex items-center text-sm font-semibold text-amber-900 dark:text-amber-100">
-                    On Hire Photos (delivery), 10 Photos (REF-15)
-                    <PhotoCount count={onHireCount} total={PHOTO_KEYS.length} />
-                  </h3>
-                  <p className="text-xs text-amber-700 dark:text-amber-300">
-                    PNG or JPEG. After saving On Hire, photos can only be viewed (tap View photo), not changed.
-                  </p>
-                </div>
-              </div>
+            <div id="mqd-onhire-photos" className="scroll-mt-4">
+            <FormSection
+              step={2} title="On Hire Photos (delivery), 10 Photos (REF-15)" columns={1}
+              description="PNG or JPEG. After saving On Hire, photos can only be viewed (tap View photo), not changed."
+              aside={<PhotoCount count={onHireCount} total={PHOTO_KEYS.length} />}
+            >
+              <div>
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Exterior: 7 Photos</p>
-              <div className="grid grid-cols-4 gap-3 mb-4">
+              <div className="grid grid-cols-2 gap-3 mb-4 sm:grid-cols-4">
                 {exteriorPhotos.map((photo) => (
                   <PhotoSlot
                     key={photo.key} control={form.control} name={photo.key} label={photo.label} desc={photo.desc}
@@ -574,7 +583,7 @@ export function MQDDialog({ open, onClose, record, onSaved, onOpenExisting }: MQ
               <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
                 Identification &amp; Controls: 3 Photos
               </p>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {identificationPhotos.map((photo) => (
                   <PhotoSlot
                     key={photo.key} control={form.control} name={photo.key} label={photo.label} desc={photo.desc}
@@ -582,160 +591,128 @@ export function MQDDialog({ open, onClose, record, onSaved, onOpenExisting }: MQ
                   />
                 ))}
               </div>
-            </Card>
-            <fieldset disabled={locked || onHireSaved} className="space-y-6">
-            {/* NOTES — 2 fields (REF-15) */}
-            <div className="grid grid-cols-2 gap-4">
-              <FormField control={form.control} name="leaserNote" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Leaser Note (Johnson Arabia)</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="JA representative comments on machine condition..."
-                      rows={3}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-              <FormField control={form.control} name="hirerNote" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Hirer Note (Customer)</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="Customer observations or comments..."
-                      rows={3}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
+              </div>
+            </FormSection>
             </div>
+            <fieldset disabled={locked || onHireSaved} className="space-y-4">
+            {/* NOTES — 2 fields (REF-15) */}
+            <FormSection
+              step={3} title="Notes" columns={2}
+              description="Comments from both sides on the machine condition at delivery."
+              aside={<span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Optional</span>}
+            >
+              <FormField control={form.control} name="leaserNote" render={({ field, fieldState }) => (
+                <LayoutField label="Leaser Note (Johnson Arabia)" htmlFor="mqd-leaser-note" error={fieldState.error?.message}>
+                  <Textarea
+                    id="mqd-leaser-note"
+                    placeholder="JA representative comments on machine condition..."
+                    rows={3}
+                    {...field}
+                  />
+                </LayoutField>
+              )} />
+              <FormField control={form.control} name="hirerNote" render={({ field, fieldState }) => (
+                <LayoutField label="Hirer Note (Customer)" htmlFor="mqd-hirer-note" error={fieldState.error?.message}>
+                  <Textarea
+                    id="mqd-hirer-note"
+                    placeholder="Customer observations or comments..."
+                    rows={3}
+                    {...field}
+                  />
+                </LayoutField>
+              )} />
+            </FormSection>
 
-            {/* DAMAGE & SHORTAGE ACKNOWLEDGEMENT — 8 fields (REF-15) */}
-            <Card className="p-4 bg-sky-50 dark:bg-sky-950/20 border-sky-200">
-              <h3 className="text-sm font-semibold text-sky-900 dark:text-sky-100 mb-4">
-                Damage &amp; Shortage Acknowledgement
-              </h3>
-              <p className="text-xs text-sky-700 dark:text-sky-300 mb-4">
-                Both parties confirm the machine condition at delivery and collection.
-              </p>
-
-              <div className="grid grid-cols-2 gap-6">
-                {/* ON HIRE — 4 fields */}
-                <div className="space-y-3">
-                  <p className="text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-400">
-                    On Hire (Delivery)
-                  </p>
-                  <FormField control={form.control} name="onHireJA" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs">JA Representative*</FormLabel>
-                      <FormControl><Input placeholder="JA rep name" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
+            {/* DAMAGE & SHORTAGE ACKNOWLEDGEMENT — On Hire (REF-15) */}
+            <FormSection
+              step={4} title="Damage & Shortage Acknowledgement" columns={2}
+              description="Both parties confirm the machine condition at delivery and collection."
+              aside={<span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400">On Hire (Delivery)</span>}
+            >
+                  <FormField control={form.control} name="onHireJA" render={({ field, fieldState }) => (
+                    <LayoutField label="JA Representative" htmlFor="mqd-onHireJA" required error={fieldState.error?.message}>
+                      <Input id="mqd-onHireJA" placeholder="JA rep name" className={cn('max-sm:h-11', invalid(fieldState.error))} {...field} />
+                    </LayoutField>
                   )} />
-                  <FormField control={form.control} name="onHireHirer" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs">Hirer Representative*</FormLabel>
-                      <FormControl><Input placeholder="Customer rep name" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
+                  <FormField control={form.control} name="onHireHirer" render={({ field, fieldState }) => (
+                    <LayoutField label="Hirer Representative" htmlFor="mqd-onHireHirer" required error={fieldState.error?.message}>
+                      <Input id="mqd-onHireHirer" placeholder="Customer rep name" className={cn('max-sm:h-11', invalid(fieldState.error))} {...field} />
+                    </LayoutField>
                   )} />
-                  <FormField control={form.control} name="onHireDate" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs">Date*</FormLabel>
-                      <FormControl><Input type="date" {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
+                  <FormField control={form.control} name="onHireDate" render={({ field, fieldState }) => (
+                    <LayoutField label="Date" htmlFor="mqd-onHireDate" required error={fieldState.error?.message}>
+                      <Input id="mqd-onHireDate" type="date" className={cn('max-sm:h-11', invalid(fieldState.error))} {...field} />
+                    </LayoutField>
                   )} />
-                  <FormField control={form.control} name="onHireHirerSign" render={({ field }) => (
-                    <FormItem className="border rounded-lg p-3 bg-white dark:bg-background">
-                      <FormLabel className="text-xs font-medium text-muted-foreground uppercase">
-                        Hirer Signature (On Hire)*
-                      </FormLabel>
-                      <div className="flex items-center gap-2 mt-2">
+                  <FormField control={form.control} name="onHireHirerSign" render={({ field, fieldState }) => (
+                    <LayoutField label="Hirer Signature (On Hire)" required error={fieldState.error?.message}>
+                      <div className="flex h-9 items-center gap-2 rounded-lg border border-input bg-card px-3 max-sm:h-11">
                         <input
                           type="checkbox"
                           id="on-hire-sign"
                           checked={field.value}
                           onChange={(e) => field.onChange(e.target.checked)}
-                          className="h-4 w-4"
+                          className="h-4 w-4 max-sm:h-5 max-sm:w-5"
                         />
                         <label htmlFor="on-hire-sign" className="text-xs cursor-pointer">
                           I confirm machine condition at delivery
                         </label>
                       </div>
-                      <FormMessage />
-                    </FormItem>
+                    </LayoutField>
                   )} />
-                </div>
-
-                </div>
-            </Card>
+            </FormSection>
             </fieldset>
             {/* OFF HIRE: images only. Opens once On Hire is saved; Complete locks everything. */}
             {onHireSaved && (
-              <Card className="p-4 bg-rose-50 dark:bg-rose-950/20 border-rose-200" data-testid="mqd-offhire">
-                <div className="flex items-center gap-2 mb-3">
-                  <Camera className="h-5 w-5 text-rose-700" />
-                  <div className="flex-1">
-                    <h3 className="flex items-center text-sm font-semibold text-rose-900 dark:text-rose-100">
-                      Off Hire Photos (return), 10 Photos
-                      <PhotoCount count={offHireCount} total={OFF_PHOTO_KEYS.length} />
-                    </h3>
-                    <p className="text-xs text-rose-700 dark:text-rose-300">
-                      Upload the return photos and fill in the Off Hire details, Save, then Complete MQD. Stored photos are view-only.
-                    </p>
+              <div className="space-y-4 scroll-mt-4" id="mqd-offhire-photos" data-testid="mqd-offhire">
+                <FormSection
+                  step={5} title="Off Hire Photos (return), 10 Photos" columns={1}
+                  description="Upload the return photos and fill in the Off Hire details, Save, then Complete MQD. Stored photos are view-only."
+                  aside={<PhotoCount count={offHireCount} total={OFF_PHOTO_KEYS.length} />}
+                >
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {[...exteriorPhotos, ...identificationPhotos].map((photo) => (
+                      <PhotoSlot
+                        key={photo.key} control={form.control} name={`off_${photo.key}`} label={photo.label} desc={photo.desc}
+                        stored={storedByRole.get(`off_${photo.key}`)} disabled={locked}
+                      />
+                    ))}
                   </div>
-                </div>
-                <div className="grid grid-cols-4 gap-3">
-                  {[...exteriorPhotos, ...identificationPhotos].map((photo) => (
-                    <PhotoSlot
-                      key={photo.key} control={form.control} name={`off_${photo.key}`} label={photo.label} desc={photo.desc}
-                      stored={storedByRole.get(`off_${photo.key}`)} disabled={locked}
-                    />
-                  ))}
-                </div>
-                <fieldset disabled={locked} className="mt-4 grid grid-cols-2 gap-3 rounded-lg border border-rose-200 bg-white p-3 dark:bg-background" data-testid="mqd-offhire-details">
-                  <p className="col-span-2 text-xs font-bold uppercase tracking-wide text-rose-700">Off Hire (Return) acknowledgement</p>
-                  <FormField control={form.control} name="offHireJA" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs">JA Representative*</FormLabel>
-                      <FormControl><Input placeholder="JA rep name" {...field} value={field.value ?? ''} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="offHireHirer" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs">Hirer Representative*</FormLabel>
-                      <FormControl><Input placeholder="Customer rep name" {...field} value={field.value ?? ''} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="offHireDate" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs">Off Hire Date*</FormLabel>
-                      <FormControl><Input type="date" {...field} value={field.value ?? ''} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name="offHireHirerSign" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel className="text-xs">Hirer Signature (Off Hire)*</FormLabel>
-                      <div className="flex h-9 items-center gap-2">
-                        <input
-                          type="checkbox" id="off-hire-sign" className="h-4 w-4"
-                          checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)}
-                        />
-                        <label htmlFor="off-hire-sign" className="text-xs cursor-pointer">I confirm machine condition at return</label>
-                      </div>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
+                </FormSection>
+                <fieldset disabled={locked} data-testid="mqd-offhire-details">
+                  <FormSection
+                    step={6} title="Off Hire (Return) acknowledgement" columns={2}
+                    description="Both parties confirm the machine condition when it comes back. Needed to complete the MQD."
+                  >
+                    <FormField control={form.control} name="offHireJA" render={({ field, fieldState }) => (
+                      <LayoutField label="JA Representative" htmlFor="mqd-offHireJA" required error={fieldState.error?.message}>
+                        <Input id="mqd-offHireJA" placeholder="JA rep name" className={cn('max-sm:h-11', invalid(fieldState.error))} {...field} value={field.value ?? ''} />
+                      </LayoutField>
+                    )} />
+                    <FormField control={form.control} name="offHireHirer" render={({ field, fieldState }) => (
+                      <LayoutField label="Hirer Representative" htmlFor="mqd-offHireHirer" required error={fieldState.error?.message}>
+                        <Input id="mqd-offHireHirer" placeholder="Customer rep name" className={cn('max-sm:h-11', invalid(fieldState.error))} {...field} value={field.value ?? ''} />
+                      </LayoutField>
+                    )} />
+                    <FormField control={form.control} name="offHireDate" render={({ field, fieldState }) => (
+                      <LayoutField label="Off Hire Date" htmlFor="mqd-offHireDate" required error={fieldState.error?.message}>
+                        <Input id="mqd-offHireDate" type="date" className={cn('max-sm:h-11', invalid(fieldState.error))} {...field} value={field.value ?? ''} />
+                      </LayoutField>
+                    )} />
+                    <FormField control={form.control} name="offHireHirerSign" render={({ field, fieldState }) => (
+                      <LayoutField label="Hirer Signature (Off Hire)" required error={fieldState.error?.message}>
+                        <div className="flex h-9 items-center gap-2 rounded-lg border border-input bg-card px-3 max-sm:h-11">
+                          <input
+                            type="checkbox" id="off-hire-sign" className="h-4 w-4 max-sm:h-5 max-sm:w-5"
+                            checked={!!field.value} onChange={(e) => field.onChange(e.target.checked)}
+                          />
+                          <label htmlFor="off-hire-sign" className="text-xs cursor-pointer">I confirm machine condition at return</label>
+                        </div>
+                      </LayoutField>
+                    )} />
+                  </FormSection>
                 </fieldset>
-              </Card>
+              </div>
             )}
 
             {error != null && (
@@ -748,15 +725,15 @@ export function MQDDialog({ open, onClose, record, onSaved, onOpenExisting }: MQ
             )}
             <DialogFooter>
               {locked ? (
-                <Button type="button" onClick={onClose}>Close</Button>
+                <Button type="button" className="max-sm:h-11 max-sm:w-full" onClick={onClose}>Close</Button>
               ) : (
                 <>
-                  <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-                  <Button type="submit" variant="outline" disabled={submitting} onClick={() => { intent.current = 'save'; }}>
+                  <Button type="button" variant="outline" className="max-sm:h-11 max-sm:w-full" onClick={onClose}>Cancel</Button>
+                  <Button type="submit" variant="outline" className="max-sm:h-11 max-sm:w-full" disabled={submitting} onClick={() => { intent.current = 'save'; }}>
                     {submitting && intent.current === 'save' ? 'Saving...' : 'Save'}
                   </Button>
                   {onHireSaved && (
-                    <Button type="submit" disabled={submitting} onClick={() => { intent.current = 'complete'; }}>
+                    <Button type="submit" className="max-sm:h-11 max-sm:w-full" disabled={submitting} onClick={() => { intent.current = 'complete'; }}>
                       {submitting && intent.current === 'complete' ? 'Completing...' : 'Complete MQD'}
                     </Button>
                   )}

@@ -247,7 +247,7 @@ function CrossHireDetail({ ch }: { ch: CrossHire }) {
           <p className="mt-1 text-lg font-semibold tabular-nums">{formatCurrency(ch.sellRate)}</p>
           <p className="text-xs text-muted-foreground">per {ch.ratePeriod.toLowerCase()}</p>
         </div>
-        <div className={cn('rounded-lg border p-3', margin >= 0 ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30' : 'border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/30')}>
+        <div className={cn('rounded-xl border border-border bg-card p-3 shadow-card', margin >= 0 ? 'border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30' : 'border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/30')}>
           <p className="text-xs uppercase tracking-wide text-muted-foreground">Margin</p>
           <p className={cn('mt-1 text-lg font-semibold tabular-nums', margin >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400')}>
             {formatCurrency(margin)}
@@ -293,7 +293,7 @@ function CrossHireDetail({ ch }: { ch: CrossHire }) {
       {ch.notes && (
         <>
           <SectionTitle>Notes</SectionTitle>
-          <div className="flex items-start gap-2 rounded-lg border border-border p-3 text-sm text-foreground">
+          <div className="flex items-start gap-2 rounded-xl border border-border bg-card p-3 shadow-card text-sm text-foreground">
             <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
             <p>{ch.notes}</p>
           </div>

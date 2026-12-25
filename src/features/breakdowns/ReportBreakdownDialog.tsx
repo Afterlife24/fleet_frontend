@@ -1,14 +1,13 @@
-import { useForm } from 'react-hook-form';
+import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Card } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
+import { FormField, FormSection } from '@/components/common/FormLayout';
+import { invalid } from '@/components/common/formClasses';
 import { useCreateBreakdown, useMachines, useTechnicians } from '@/hooks/useQueries';
 import { toastSuccess, toastError } from '@/lib/toast-helper';
 import { useAppStore } from '@/store/appStore';
@@ -125,9 +124,42 @@ export function ReportBreakdownDialog({ open, onClose }: ReportBreakdownDialogPr
     }
   };
 
+  const errors = form.formState.errors;
+  const optional = <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Optional</span>;
+  const text = (
+    name: keyof BreakdownFormData, label: string, opts: { required?: boolean; type?: string; placeholder?: string } = {},
+  ) => (
+    <FormField label={label} htmlFor={`bd-${name}`} required={opts.required} error={errors[name]?.message}>
+      <Input
+        id={`bd-${name}`} type={opts.type ?? 'text'} placeholder={opts.placeholder}
+        className={invalid(errors[name])} {...form.register(name)}
+      />
+    </FormField>
+  );
+  const area = (
+    name: 'breakdownDetails' | 'machineNotes' | 'actualWorkDone', label: string, placeholder: string, rows: number, required?: boolean,
+  ) => (
+    <FormField label={label} htmlFor={`bd-${name}`} required={required} full error={errors[name]?.message}>
+      <Textarea id={`bd-${name}`} placeholder={placeholder} rows={rows} className={invalid(errors[name])} {...form.register(name)} />
+    </FormField>
+  );
+  const select = (
+    name: 'eqptNo' | 'engineer' | 'severity' | 'faultAttribution', label: string,
+    items: { value: string; label: string }[], opts: { required?: boolean; placeholder?: string; full?: boolean } = {},
+  ) => (
+    <FormField label={label} htmlFor={`bd-${name}`} required={opts.required} full={opts.full} error={errors[name]?.message}>
+      <Controller control={form.control} name={name} render={({ field }) => (
+        <Select onValueChange={field.onChange} defaultValue={field.value}>
+          <SelectTrigger id={`bd-${name}`} className={invalid(errors[name])}><SelectValue placeholder={opts.placeholder} /></SelectTrigger>
+          <SelectContent>{items.map((i) => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent>
+        </Select>
+      )} />
+    </FormField>
+  );
+
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>On-Site Breakdown Record (REF-18)</DialogTitle>
           <DialogDescription>
@@ -136,221 +168,65 @@ export function ReportBreakdownDialog({ open, onClose }: ReportBreakdownDialogPr
           </DialogDescription>
         </DialogHeader>
 
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          {/* ── BREAKDOWN INFORMATION (REF-18 — 5 fields) ── */}
+          <FormSection step={1} title="Breakdown Information" description="The machine that broke down, at which client, what happened and when it was reported." columns={2}>
+            {text('client', 'Client', { required: true, placeholder: 'Customer name' })}
+            {select('eqptNo', 'EqptNo (Equipment No.)', (machines ?? []).map((m) => ({
+              value: m.assetNumber, label: `${m.assetNumber} — ${m.make} ${m.model}`,
+            })), { required: true, placeholder: 'Select machine' })}
+            {area('breakdownDetails', 'BreakdownDetails', 'e.g. Charging Issues, Drive issues after elevation, Battery not charging...', 2, true)}
+            {/* BD_ReportedDate + BD_ReportedTime — SEPARATE fields (REF-18) */}
+            {text('bdReportedDate', 'BD_ReportedDate', { required: true, type: 'date' })}
+            {text('bdReportedTime', 'BD_ReportedTime', { required: true, type: 'time' })}
+          </FormSection>
 
-            {/* ── BREAKDOWN INFORMATION (REF-18 — 5 fields) ── */}
-            <Card className="p-4 bg-muted/30">
-              <h3 className="text-sm font-semibold mb-3">Breakdown Information</h3>
+          {/* ── SERVICE INFORMATION (REF-18 — 3 fields) ── */}
+          <FormSection
+            step={2} title="Service Information" description="The engineer assigned and when the repair was completed." columns={2} aside={optional}
+          >
+            {select('engineer', 'Engineer', (technicians ?? []).map((t) => ({ value: t.id, label: t.name })), { placeholder: 'Assign engineer', full: true })}
+            {/* CompletionDate + Engineer_CompletionTime — SEPARATE fields (REF-18) */}
+            {text('completionDate', 'CompletionDate', { type: 'date' })}
+            {text('engineerCompletionTime', 'Engineer_CompletionTime', { type: 'time' })}
+          </FormSection>
 
-              <div className="grid grid-cols-2 gap-4">
-                {/* Client (REF-18) */}
-                <FormField control={form.control} name="client" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Client*</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Customer name" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+          {/* ── TECHNICAL DETAILS (REF-18 — 2 fields) ── */}
+          <FormSection step={3} title="Technical Details" description="What was found on the machine and the work carried out." columns={1} aside={optional}>
+            {area('machineNotes', 'MachineNotes', 'e.g. Charger, Wiring Issues, Limit Switch Issues, No Fault Found...', 2)}
+            {area('actualWorkDone', 'ActualWorkDone', 'e.g. Replaced battery charger and verified all machine functions...', 3)}
+          </FormSection>
 
-                {/* EqptNo (REF-18) */}
-                <FormField control={form.control} name="eqptNo" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>EqptNo (Equipment No.)*</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger><SelectValue placeholder="Select machine" /></SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {machines?.map(m => (
-                          <SelectItem key={m.id} value={m.assetNumber}>
-                            {m.assetNumber} — {m.make} {m.model}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
+          {/* ── §9.2 / §9.3 OPERATIONAL ADDITIONS ── */}
+          <FormSection
+            step={4} title="Operational Fields (§9.2 / §9.3)" columns={2}
+            description="The site contact, how urgent the breakdown is and who is at fault."
+          >
+            {text('siteContactName', 'Site Contact Name', { placeholder: 'Contact at site' })}
+            {text('siteContactPhone', 'Site Contact Phone', { type: 'tel', placeholder: '+971 50 123 4567' })}
+            {select('severity', 'Severity', [
+              { value: 'Critical', label: '🔴 Critical' },
+              { value: 'High', label: '🟠 High' },
+              { value: 'Medium', label: '🟡 Medium' },
+              { value: 'Low', label: '🟢 Low' },
+            ])}
+            {select('faultAttribution', 'Fault Attribution (§9.3)', [
+              { value: 'JA Fault', label: 'JA Fault (credit client)' },
+              { value: 'Customer-caused damage', label: 'Customer-caused damage (charge)' },
+              { value: 'Operator error', label: 'Operator error (charge)' },
+              { value: 'No fault found', label: 'No fault found' },
+              { value: 'Warranty/OEM', label: 'Warranty / OEM' },
+              { value: 'No access - client issue', label: 'No access — client issue (excluded)' },
+            ], { placeholder: 'Select' })}
+          </FormSection>
 
-              {/* BreakdownDetails (REF-18) */}
-              <FormField control={form.control} name="breakdownDetails" render={({ field }) => (
-                <FormItem className="mt-4">
-                  <FormLabel>BreakdownDetails*</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="e.g. Charging Issues, Drive issues after elevation, Battery not charging..."
-                      rows={2}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-
-              {/* BD_ReportedDate + BD_ReportedTime — SEPARATE fields (REF-18) */}
-              <div className="grid grid-cols-2 gap-4 mt-4">
-                <FormField control={form.control} name="bdReportedDate" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>BD_ReportedDate*</FormLabel>
-                    <FormControl><Input type="date" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="bdReportedTime" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>BD_ReportedTime*</FormLabel>
-                    <FormControl><Input type="time" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
-            </Card>
-
-            {/* ── SERVICE INFORMATION (REF-18 — 3 fields) ── */}
-            <Card className="p-4 bg-sky-50 dark:bg-sky-950/20 border-sky-200">
-              <h3 className="text-sm font-semibold text-sky-900 dark:text-sky-100 mb-3">Service Information</h3>
-
-              {/* Engineer (REF-18) */}
-              <FormField control={form.control} name="engineer" render={({ field }) => (
-                <FormItem className="mb-4">
-                  <FormLabel>Engineer</FormLabel>
-                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl>
-                      <SelectTrigger><SelectValue placeholder="Assign engineer" /></SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {technicians?.map(t => (
-                        <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )} />
-
-              {/* CompletionDate + Engineer_CompletionTime — SEPARATE fields (REF-18) */}
-              <div className="grid grid-cols-2 gap-4">
-                <FormField control={form.control} name="completionDate" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>CompletionDate</FormLabel>
-                    <FormControl><Input type="date" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="engineerCompletionTime" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Engineer_CompletionTime</FormLabel>
-                    <FormControl><Input type="time" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
-            </Card>
-
-            {/* ── TECHNICAL DETAILS (REF-18 — 2 fields) ── */}
-            <Card className="p-4 bg-muted/30">
-              <h3 className="text-sm font-semibold mb-3">Technical Details</h3>
-
-              {/* MachineNotes (REF-18) */}
-              <FormField control={form.control} name="machineNotes" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>MachineNotes</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="e.g. Charger, Wiring Issues, Limit Switch Issues, No Fault Found..."
-                      rows={2}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-
-              {/* ActualWorkDone (REF-18) */}
-              <FormField control={form.control} name="actualWorkDone" render={({ field }) => (
-                <FormItem className="mt-4">
-                  <FormLabel>ActualWorkDone</FormLabel>
-                  <FormControl>
-                    <Textarea
-                      placeholder="e.g. Replaced battery charger and verified all machine functions..."
-                      rows={3}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-            </Card>
-
-            <Separator />
-
-            {/* ── §9.2 / §9.3 OPERATIONAL ADDITIONS ── */}
-            <Card className="p-4 bg-amber-50 dark:bg-amber-950/20 border-amber-200">
-              <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-100 mb-3">
-                Operational Fields (§9.2 / §9.3)
-              </h3>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField control={form.control} name="siteContactName" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Site Contact Name</FormLabel>
-                    <FormControl><Input placeholder="Contact at site" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="siteContactPhone" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Site Contact Phone</FormLabel>
-                    <FormControl><Input placeholder="+971 50 123 4567" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="severity" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Severity</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="Critical">🔴 Critical</SelectItem>
-                        <SelectItem value="High">🟠 High</SelectItem>
-                        <SelectItem value="Medium">🟡 Medium</SelectItem>
-                        <SelectItem value="Low">🟢 Low</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="faultAttribution" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Fault Attribution (§9.3)</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="JA Fault">JA Fault (credit client)</SelectItem>
-                        <SelectItem value="Customer-caused damage">Customer-caused damage (charge)</SelectItem>
-                        <SelectItem value="Operator error">Operator error (charge)</SelectItem>
-                        <SelectItem value="No fault found">No fault found</SelectItem>
-                        <SelectItem value="Warranty/OEM">Warranty / OEM</SelectItem>
-                        <SelectItem value="No access - client issue">No access — client issue (excluded)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
-            </Card>
-
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-              <Button type="submit" disabled={createMutation.isPending}>
-                {createMutation.isPending ? 'Reporting...' : 'Submit Breakdown Record'}
-              </Button>
-            </DialogFooter>
-          </form>
-        </Form>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="submit" disabled={createMutation.isPending}>
+              {createMutation.isPending ? 'Reporting...' : 'Submit Breakdown Record'}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

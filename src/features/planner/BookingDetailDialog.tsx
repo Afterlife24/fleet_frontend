@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
+import { RecordHeader } from '@/components/common/RecordHeader';
+import { CalendarDays } from 'lucide-react';
 import {
   useBookings, useCancelBooking, useRequestOffHire, useStartHire, useSubmission,
 } from '@/hooks/api/usePlannerApi';
@@ -92,10 +93,19 @@ export function BookingDetailDialog({ bookingId, onClose, onEdit }: Props) {
         {error != null && <BookingErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}
         {booking && (
           <div className="space-y-2">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline">{status}</Badge>
-              {booking.offHireRequestedAt && !booking.returnedAt && <Badge variant="secondary">Off-hire requested</Badge>}
-            </div>
+            <RecordHeader
+              className="mb-2"
+              icon={CalendarDays}
+              title={booking.reference}
+              status={status}
+              subtitle={booking.offHireRequestedAt && !booking.returnedAt ? <span className="inline-flex rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-secondary-foreground">Off-hire requested</span> : undefined}
+              facts={[
+                { label: 'Customer', value: booking.customerName || '—' },
+                { label: 'Machine', value: `${booking.assetNumber} ${booking.machineModel}` },
+                { label: 'Dates', value: `${booking.startDate} to ${booking.endDate}` },
+                { label: 'Value', value: `AED ${booking.totalValue.toLocaleString()}` },
+              ]}
+            />
             <Row label="Machine" value={`${booking.assetNumber} ${booking.machineModel}`} />
             <Row label="Branch" value={booking.branchName} />
             <Row label="Period" value={`${booking.startDate} to ${booking.endDate}`} />

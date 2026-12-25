@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { FormField, FormSection } from '@/components/common/FormLayout';
+import { SELECT_CLASS, invalid } from '@/components/common/formClasses';
 import { LoadingState } from '@/components/common/EmptyState';
 import { ApiErrorNotice, ApiSessionGate, errorText } from '@/components/common/ApiStatus';
 import {
@@ -14,6 +15,7 @@ import {
 import { useSessionStore } from '@/services/api/session';
 import { COUNTRIES } from '@/constants/companyProfile';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
+import { confirmAction } from '@/lib/confirm';
 import type { BranchDto } from '@/types/api';
 import { Archive, Building2, Pencil, Plus, RotateCcw } from 'lucide-react';
 
@@ -35,7 +37,11 @@ function BranchesScreen() {
   const canManage = useSessionStore((s) => s.session?.permissions.includes('settings.manage') ?? false);
   const [dialog, setDialog] = useState<{ open: boolean; branch: BranchDto | null }>({ open: false, branch: null });
 
-  const setActive = (b: BranchDto, active: boolean) => {
+  const setActive = async (b: BranchDto, active: boolean) => {
+    if (!active && !(await confirmAction({
+      title: `Archive ${b.name}?`, tone: 'danger', confirmLabel: 'Archive branch',
+      description: 'It is hidden from the Branch dropdowns (customers, fleet). Nothing is deleted, and you can reactivate it later.',
+    }))) return;
     const done = { onSuccess: () => toastSuccess(active ? `${b.name} reactivated` : `${b.name} archived`), onError: (err: unknown) => toastError(errorText(err)) };
     if (active) update.mutate({ id: b.id, rowVersion: b.rowVersion, patch: { active: true } }, done);
     else archive.mutate({ id: b.id, rowVersion: b.rowVersion }, done);
@@ -67,7 +73,7 @@ function BranchesScreen() {
             <Pencil className="h-3.5 w-3.5" />
           </Button>
           <Button variant="ghost" size="sm" aria-label={b.active ? `Archive ${b.name}` : `Reactivate ${b.name}`}
-            onClick={(e) => { e.stopPropagation(); setActive(b, !b.active); }}>
+            onClick={(e) => { e.stopPropagation(); void setActive(b, !b.active); }}>
             {b.active ? <Archive className="h-3.5 w-3.5 text-rose-600" /> : <RotateCcw className="h-3.5 w-3.5" />}
           </Button>
         </div>
@@ -149,35 +155,38 @@ function BranchDialog({ open, branch, onClose }: { open: boolean; branch: Branch
     }
   };
 
-  const field = (k: keyof BranchForm, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, required = true) => (
-    <div className="space-y-1.5">
-      <Label htmlFor={`br-${k}`}>{label}{required && <span className="text-rose-500"> *</span>}</Label>
-      <Input id={`br-${k}`} value={form[k]} onChange={(e) => set(k, e.target.value)} {...props} />
-      {touched && required && form[k].trim() === '' && <p className="text-xs text-rose-500">{label} is required</p>}
-    </div>
-  );
+  const field = (k: keyof BranchForm, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, required = true, full = false) => {
+    const err = touched && required && form[k].trim() === '' ? `${label} is required` : null;
+    return (
+      <FormField label={label} htmlFor={`br-${k}`} required={required} error={err} full={full}>
+        <Input id={`br-${k}`} value={form[k]} className={invalid(err)} onChange={(e) => set(k, e.target.value)} {...props} />
+      </FormField>
+    );
+  };
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{branch ? 'Edit Branch' : 'Add Branch'}</DialogTitle>
           <DialogDescription>Branches are shown in the Branch dropdowns across the app.</DialogDescription>
         </DialogHeader>
-        {error != null && <ApiErrorNotice error={error} />}
-        <div className="grid grid-cols-2 gap-4">
-          <div className="col-span-2">{field('name', 'Branch name', { placeholder: 'XYZ Dubai Yard' })}</div>
-          {field('code', 'Code', { placeholder: 'DXB', maxLength: 20 })}
-          <div className="space-y-1.5">
-            <Label htmlFor="br-countryCode">Country <span className="text-rose-500">*</span></Label>
-            <select id="br-countryCode" value={form.countryCode} onChange={(e) => set('countryCode', e.target.value)}
-              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm">
-              {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
-            </select>
-          </div>
-          {field('city', 'City', { placeholder: 'Dubai' })}
-          {field('phone', 'Phone', { type: 'tel', placeholder: '+971 4 000 0000' }, false)}
-          <div className="col-span-2">{field('address', 'Address', { placeholder: 'Plot / street, area' })}</div>
+        <div className="space-y-4">
+          {error != null && <ApiErrorNotice error={error} />}
+          <FormSection step={1} title="Branch details" description="The name and short code used to identify this branch.">
+            {field('name', 'Branch name', { placeholder: 'XYZ Dubai Yard' }, true, true)}
+            {field('code', 'Code', { placeholder: 'DXB', maxLength: 20 })}
+            <FormField label="Country" htmlFor="br-countryCode" required>
+              <select id="br-countryCode" value={form.countryCode} onChange={(e) => set('countryCode', e.target.value)} className={SELECT_CLASS}>
+                {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+              </select>
+            </FormField>
+          </FormSection>
+          <FormSection step={2} title="Location and contact" description="Where the branch is and how to reach it.">
+            {field('city', 'City', { placeholder: 'Dubai' })}
+            {field('phone', 'Phone', { type: 'tel', placeholder: '+971 4 000 0000' }, false)}
+            {field('address', 'Address', { placeholder: 'Plot / street, area' }, true, true)}
+          </FormSection>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

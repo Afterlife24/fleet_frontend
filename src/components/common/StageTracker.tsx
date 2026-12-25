@@ -30,7 +30,7 @@ export function StageTracker({ stages, current, className }: StageTrackerProps) 
                 className={cn(
                   'flex h-8 w-8 items-center justify-center rounded-full border-2 text-xs font-semibold transition-colors',
                   done && 'border-emerald-500 bg-emerald-500 text-white',
-                  active && 'border-sky-500 bg-sky-500 text-white ring-4 ring-sky-500/20',
+                  active && 'border-primary bg-primary text-white ring-4 ring-primary/20',
                   !done && !active && 'border-border bg-muted text-muted-foreground'
                 )}
               >

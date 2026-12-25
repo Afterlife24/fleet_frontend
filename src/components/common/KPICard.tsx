@@ -28,13 +28,13 @@ export function KPICard({ label, value, icon: Icon, trend, trendLabel, color = '
   const c = COLOR_MAP[color];
   return (
     <Card
-      className={cn('p-4 transition-all', onClick && 'cursor-pointer hover:shadow-md hover:-translate-y-0.5')}
+      className={cn('p-5 transition-all', onClick && 'cursor-pointer hover:-translate-y-0.5 hover:shadow-md')}
       onClick={onClick}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide leading-tight">{label}</p>
-          <p className="mt-2 text-2xl font-semibold text-foreground tabular-nums">{value}</p>
+          <p className="text-xs font-medium leading-tight text-muted-foreground">{label}</p>
+          <p className="mt-2 text-[26px] font-semibold leading-none tracking-tight text-foreground tabular-nums">{value}</p>
           {(trend !== undefined || trendLabel) && (
             <div className="mt-2 flex items-center gap-1.5 text-xs">
               {trend !== undefined && (
@@ -47,8 +47,8 @@ export function KPICard({ label, value, icon: Icon, trend, trendLabel, color = '
             </div>
           )}
         </div>
-        <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', c.bg, c.icon)}>
-          <Icon className="h-4 w-4" />
+        <div className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl', c.bg, c.icon)}>
+          <Icon className="h-5 w-5" />
         </div>
       </div>
     </Card>

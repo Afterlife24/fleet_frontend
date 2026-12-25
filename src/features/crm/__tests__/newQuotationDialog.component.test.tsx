@@ -27,7 +27,7 @@ const customers = [
 ] as unknown as CustomerRecord[];
 const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const value = (label: string) => (screen.getByLabelText(label) as HTMLInputElement).value;
-const create = () => screen.getByRole('button', { name: /^Create$/ }) as HTMLButtonElement;
+const create = () => screen.getByRole('button', { name: /^Create quotation$/ }) as HTMLButtonElement;
 const open = (onCreate = vi.fn().mockResolvedValue({ ok: true })) => {
   render(<NewQuotationDialog open customers={customers} salesperson="Admin" onClose={() => undefined} onCreate={onCreate} />);
   return onCreate;

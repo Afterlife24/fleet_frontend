@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { InfoGrid, InfoRow, SectionTitle } from '@/components/common/InfoGrid';
+import { RecordHeader } from '@/components/common/RecordHeader';
 import { ApiErrorNotice, errorText } from '@/components/common/ApiStatus';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
 import {
@@ -204,22 +205,38 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold">{note.number}</h2>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => void notesQuery.refetch()}>
-            <RefreshCw className="mr-1 h-4 w-4" /> Refresh references
+      <RecordHeader
+        icon={Truck}
+        title={note.number}
+        subtitle={note.machineDescription || undefined}
+        status={note.status}
+        facts={[
+          { label: 'Customer', value: note.customerName || '—' },
+          { label: 'Fleet', value: note.fleetNo || '—' },
+          { label: 'Collection date', value: original.collectionDate || '—' },
+          { label: 'Site', value: note.site || '—' },
+        ]}
+        primary={(note.status === 'Draft' || note.status === 'Scheduled') && (
+          <Button size="sm" onClick={handlePickedUp} disabled={busy}>
+            <Truck className="mr-1 h-4 w-4" /> Mark Picked Up
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void handlePdf()}>
-            <Download className="mr-1 h-4 w-4" /> Download PDF
-          </Button>
-          {onClose && (
-            <Button variant="ghost" size="sm" onClick={onClose}>
-              Close
+        )}
+        actions={(
+          <>
+            <Button variant="outline" size="sm" onClick={() => void notesQuery.refetch()}>
+              <RefreshCw className="mr-1 h-4 w-4" /> Refresh references
             </Button>
-          )}
-        </div>
-      </div>
+            <Button variant="outline" size="sm" onClick={() => void handlePdf()}>
+              <Download className="mr-1 h-4 w-4" /> Download PDF
+            </Button>
+            {onClose && (
+              <Button variant="ghost" size="sm" onClick={onClose}>
+                Close
+              </Button>
+            )}
+          </>
+        )}
+      />
 
       {error != null && <ApiErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}
 
@@ -234,7 +251,7 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
         <InfoRow label="Site" value={note.site || '—'} />
       </InfoGrid>
       {note.missing.length > 0 && (
-        <div role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+        <div role="alert" className="rounded-md border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-3 text-sm text-amber-900 dark:text-amber-300">
           <p className="font-medium">Missing links: {note.missing.join(', ')}</p>
           <ul className="list-disc pl-5">
             {note.refNotes.map((r, i) => (
@@ -293,11 +310,6 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
         <Button onClick={handleSave} disabled={!dirty || !editable || busy}>
           {updateNote.isPending ? 'Saving...' : 'Save'}
         </Button>
-        {(note.status === 'Draft' || note.status === 'Scheduled') && (
-          <Button variant="outline" onClick={handlePickedUp} disabled={busy}>
-            <Truck className="mr-1 h-4 w-4" /> Mark Picked Up
-          </Button>
-        )}
         {EDITABLE.has(note.status) && !cancelling && (
           <Button variant="outline" onClick={() => setCancelling(true)} disabled={busy}>
             <Ban className="mr-1 h-4 w-4" /> Cancel collection
@@ -305,7 +317,7 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
         )}
       </div>
       {cancelling && (
-        <div className="space-y-2 rounded-md border border-border p-3">
+        <div className="space-y-2 rounded-xl border border-border bg-card p-3 shadow-card">
           <Label htmlFor="cn-cancel-reason">Reason for cancelling</Label>
           <Input id="cn-cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why is this collection cancelled?" />
           <div className="flex gap-2">

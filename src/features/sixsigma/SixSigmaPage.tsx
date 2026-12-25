@@ -85,7 +85,7 @@ export function SixSigmaPage() {
       </div>
 
       {/* 5S */}
-      <Card className="border-0 shadow-xl">
+      <Card className="border-0 shadow-pop">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg">
             <Sparkles className="h-5 w-5 text-primary" /> 5S Workplace Organization

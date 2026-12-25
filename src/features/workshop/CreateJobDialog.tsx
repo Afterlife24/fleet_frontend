@@ -3,7 +3,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormField as RhfField } from '@/components/ui/form';
+import { FormField, FormSection } from '@/components/common/FormLayout';
+import { invalid } from '@/components/common/formClasses';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -56,89 +58,78 @@ export function CreateJobDialog({ open, onClose }: CreateJobDialogProps) {
         <DialogHeader>
           <DialogTitle>Create Workshop Job</DialogTitle>
           <DialogDescription>
-            Schedule a new repair or maintenance job
+            Schedule a new repair or maintenance job. Fields marked * are required.
           </DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <FormField control={form.control} name="machineId" render={({ field }) => (
-              <FormItem>
-                <FormLabel>Machine</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                  <FormControl><SelectTrigger><SelectValue placeholder="Select machine" /></SelectTrigger></FormControl>
-                  <SelectContent>
-                    {machines?.map(m => (
-                      <SelectItem key={m.id} value={m.id}>{m.assetNumber} - {m.make} {m.model}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <FormMessage />
-              </FormItem>
-            )} />
-            
-            <FormField control={form.control} name="description" render={({ field }) => (
-              <FormItem>
-                <FormLabel>Job Description</FormLabel>
-                <FormControl>
-                  <Textarea 
-                    placeholder="Detailed description of work required (minimum 10 characters)" 
-                    rows={4} 
-                    {...field} 
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )} />
-
-            <div className="grid grid-cols-2 gap-4">
-              <FormField control={form.control} name="priority" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Priority</FormLabel>
+            <FormSection step={1} title="Machine and work" description="The machine to repair and what needs to be done." columns={1}>
+              <RhfField control={form.control} name="machineId" render={({ field, fieldState }) => (
+                <FormField label="Machine" htmlFor="job-machine" required error={fieldState.error?.message}>
                   <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                    <SelectTrigger id="job-machine" className={invalid(fieldState.error)}><SelectValue placeholder="Select machine" /></SelectTrigger>
+                    <SelectContent>
+                      {machines?.map(m => (
+                        <SelectItem key={m.id} value={m.id}>{m.assetNumber} - {m.make} {m.model}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+              )} />
+
+              <RhfField control={form.control} name="description" render={({ field, fieldState }) => (
+                <FormField label="Job Description" htmlFor="job-description" required error={fieldState.error?.message}>
+                  <Textarea
+                    id="job-description"
+                    placeholder="Detailed description of work required (minimum 10 characters)"
+                    rows={4}
+                    className={invalid(fieldState.error)}
+                    {...field}
+                  />
+                </FormField>
+              )} />
+            </FormSection>
+
+            <FormSection step={2} title="Planning" description="How urgent the job is, how long it takes and when it starts." columns={2}>
+              <RhfField control={form.control} name="priority" render={({ field, fieldState }) => (
+                <FormField label="Priority" htmlFor="job-priority" required error={fieldState.error?.message}>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <SelectTrigger id="job-priority"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       {['Low', 'Medium', 'High', 'Critical'].map(p => (
                         <SelectItem key={p} value={p}>{p}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <FormMessage />
-                </FormItem>
+                </FormField>
               )} />
 
-              <FormField control={form.control} name="estimatedHours" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Estimated Hours</FormLabel>
-                  <FormControl><Input type="number" step="0.5" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <FormField control={form.control} name="scheduledDate" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Scheduled Date</FormLabel>
-                  <FormControl><Input type="date" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
+              <RhfField control={form.control} name="estimatedHours" render={({ field, fieldState }) => (
+                <FormField label="Estimated Hours" htmlFor="job-hours" required error={fieldState.error?.message} hint="In steps of 0.5 hours.">
+                  <Input id="job-hours" type="number" step="0.5" placeholder="e.g. 8" className={invalid(fieldState.error)} {...field} />
+                </FormField>
               )} />
 
-              <FormField control={form.control} name="technicianId" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Assign Technician (Optional)</FormLabel>
+              <RhfField control={form.control} name="scheduledDate" render={({ field, fieldState }) => (
+                <FormField label="Scheduled Date" htmlFor="job-date" required error={fieldState.error?.message}>
+                  <Input id="job-date" type="date" className={invalid(fieldState.error)} {...field} />
+                </FormField>
+              )} />
+
+              <RhfField control={form.control} name="technicianId" render={({ field, fieldState }) => (
+                <FormField label="Assign Technician (Optional)" htmlFor="job-technician" error={fieldState.error?.message}
+                  hint="Can also be assigned later.">
                   <Select onValueChange={field.onChange} defaultValue={field.value}>
-                    <FormControl><SelectTrigger><SelectValue placeholder="Select technician" /></SelectTrigger></FormControl>
+                    <SelectTrigger id="job-technician"><SelectValue placeholder="Select technician" /></SelectTrigger>
                     <SelectContent>
                       {technicians?.map(t => (
                         <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
-                  <FormMessage />
-                </FormItem>
+                </FormField>
               )} />
-            </div>
+            </FormSection>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

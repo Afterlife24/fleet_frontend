@@ -1,13 +1,14 @@
 ﻿import { useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useAuthStore } from '@/store/authStore';
 import { ApiErrorNotice } from '@/components/common/ApiStatus';
 import { CompanyProfileWarning } from '@/components/common/CompanyProfileWarning';
 import { LoadingState } from '@/components/common/EmptyState';
+import { FormField, FormSection } from '@/components/common/FormLayout';
+import { SELECT_CLASS } from '@/components/common/formClasses';
 import { COUNTRIES } from '@/constants/companyProfile';
 import { useCompanyProfile, useUpdateCompanyProfile } from '@/hooks/useApiResources';
 import type { CompanyDto } from '@/types/api';
@@ -61,7 +62,7 @@ export function SettingsPage() {
                 >
                   <span
                     className={cn(
-                      'pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-lg ring-0 transition-transform',
+                      'pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-pop ring-0 transition-transform',
                       enabled ? 'translate-x-4' : 'translate-x-0'
                     )}
                   />
@@ -87,18 +88,17 @@ const formOf = (c: CompanyDto): ProfileForm => ({
 function CompanyProfileCard({ canEdit }: { canEdit: boolean }) {
   const company = useCompanyProfile();
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="flex items-center gap-2 text-base">
+    <div className="space-y-4">
+      <div>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
           <Building2 className="h-4 w-4 text-primary" /> Company Profile
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {company.isError && <ApiErrorNotice error={company.error} onRetry={() => void company.refetch()} />}
-        {company.isLoading && <LoadingState />}
-        {company.data && <ProfileEditor key={company.data.rowVersion} company={company.data} canEdit={canEdit} />}
-      </CardContent>
-    </Card>
+        </h2>
+        <p className="mt-0.5 text-xs text-muted-foreground">These details are printed on quotations, invoices and other documents.</p>
+      </div>
+      {company.isError && <ApiErrorNotice error={company.error} onRetry={() => void company.refetch()} />}
+      {company.isLoading && <LoadingState />}
+      {company.data && <ProfileEditor key={company.data.rowVersion} company={company.data} canEdit={canEdit} />}
+    </div>
   );
 }
 
@@ -129,41 +129,41 @@ function ProfileEditor({ company, canEdit }: { company: CompanyDto; canEdit: boo
       setError(err);
     }
   };
-  const field = (k: keyof ProfileForm, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <div className="space-y-1.5">
-      <Label htmlFor={`cp-${k}`}>{label} <span className="text-rose-600">*</span></Label>
+  const field = (k: keyof ProfileForm, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, full = false) => (
+    <FormField label={label} htmlFor={`cp-${k}`} required full={full}>
       <Input id={`cp-${k}`} value={form[k]} onChange={(e) => set(k, e.target.value)} disabled={!canEdit} {...props} />
-    </div>
+    </FormField>
   );
 
   return (
     <>
       <CompanyProfileWarning />
       {error != null && <ApiErrorNotice error={error} />}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {field('name', 'Company name')}
-        <div className="space-y-1.5">
-          <Label>Company code</Label>
+      <FormSection step={1} title="Company details" description="Your registered company name and the code your team uses to join.">
+        {field('name', 'Company name', { placeholder: 'e.g. XYZ Equipment Rental LLC' })}
+        <FormField label="Company code" htmlFor="cp-code" hint="Share this code with people who sign up to join your company.">
           <div className="flex items-center gap-2">
-            <Input value={company.code} readOnly className="font-mono" />
+            <Input id="cp-code" value={company.code} readOnly className="font-mono" />
             <Button type="button" variant="outline" size="sm" onClick={copyCode} aria-label="Copy company code"><Copy className="h-4 w-4" /></Button>
           </div>
-        </div>
+        </FormField>
+      </FormSection>
+      <FormSection step={2} title="Registration" description="The licence and tax numbers shown on quotations and invoices.">
         {field('tradeLicense', 'Trade License No.', { placeholder: 'e.g. TL-2024-001' })}
         {field('taxRegistrationNo', 'VAT Registration No. (TRN)', { placeholder: 'e.g. 100234567800003' })}
+      </FormSection>
+      <FormSection step={3} title="Contact and address" description="How customers reach you and where your office is.">
         {field('phone', 'Company Phone', { type: 'tel', placeholder: '+971 4 123 4567' })}
         {field('email', 'Company Email', { type: 'email', placeholder: 'info@company.com' })}
-        <div className="sm:col-span-2">{field('address', 'Company Address', { placeholder: 'e.g. Office 1204, Business Centre' })}</div>
-        {field('city', 'City')}
-        <div className="space-y-1.5">
-          <Label htmlFor="cp-countryCode">Country <span className="text-rose-600">*</span></Label>
-          <select id="cp-countryCode" value={form.countryCode} onChange={(e) => set('countryCode', e.target.value)} disabled={!canEdit}
-            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm disabled:opacity-60">
+        {field('address', 'Company Address', { placeholder: 'e.g. Office 1204, Business Centre' }, true)}
+        {field('city', 'City', { placeholder: 'e.g. Dubai' })}
+        <FormField label="Country" htmlFor="cp-countryCode" required>
+          <select id="cp-countryCode" value={form.countryCode} onChange={(e) => set('countryCode', e.target.value)} disabled={!canEdit} className={SELECT_CLASS}>
             <option value="">Select a country</option>
             {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
           </select>
-        </div>
-      </div>
+        </FormField>
+      </FormSection>
       {canEdit ? (
         <div className="flex items-center justify-end gap-3">
           {blank.length > 0 && <span className="text-xs text-muted-foreground">Fill in every field marked * to complete the profile.</span>}

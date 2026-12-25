@@ -187,7 +187,7 @@ export function DashboardPage() {
           {hasPageAccess('/reports') && (
             <Link
               to="/reports"
-              className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/80 px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:shadow-xl hover:shadow-primary/30"
+              className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-primary to-primary/80 px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all hover:shadow-pop hover:shadow-primary/30"
             >
               <Activity className="h-4 w-4 transition-transform group-hover:scale-110" />
               View Reports
@@ -238,7 +238,7 @@ export function DashboardPage() {
         {/* Today's Operations - Modern Cards */}
         {showTodayOps && (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <Card className="group relative overflow-hidden border-0 shadow-lg transition-all hover:shadow-xl">
+            <Card className="group relative overflow-hidden border-0 shadow-pop transition-all hover:shadow-pop">
               <div className="absolute inset-0 bg-gradient-to-br from-sky-500/10 to-transparent" />
               <CardContent className="relative p-6">
                 <div className="mb-3 flex items-center gap-2">
@@ -254,7 +254,7 @@ export function DashboardPage() {
               </CardContent>
             </Card>
 
-            <Card className="group relative overflow-hidden border-0 shadow-lg transition-all hover:shadow-xl">
+            <Card className="group relative overflow-hidden border-0 shadow-pop transition-all hover:shadow-pop">
               <div className="absolute inset-0 bg-gradient-to-br from-emerald-500/10 to-transparent" />
               <CardContent className="relative p-6">
                 <div className="mb-3 flex items-center gap-2">
@@ -270,7 +270,7 @@ export function DashboardPage() {
               </CardContent>
             </Card>
 
-            <Card className="group relative overflow-hidden border-0 shadow-lg transition-all hover:shadow-xl">
+            <Card className="group relative overflow-hidden border-0 shadow-pop transition-all hover:shadow-pop">
               <div className="absolute inset-0 bg-gradient-to-br from-violet-500/10 to-transparent" />
               <CardContent className="relative p-6">
                 <div className="mb-3 flex items-center gap-2">
@@ -286,7 +286,7 @@ export function DashboardPage() {
               </CardContent>
             </Card>
 
-            <Card className="group relative overflow-hidden border-0 shadow-lg transition-all hover:shadow-xl">
+            <Card className="group relative overflow-hidden border-0 shadow-pop transition-all hover:shadow-pop">
               <div className="absolute inset-0 bg-gradient-to-br from-amber-500/10 to-transparent" />
               <CardContent className="relative p-6">
                 <div className="mb-3 flex items-center gap-2">
@@ -422,7 +422,7 @@ export function DashboardPage() {
                 </div>
 
                 {/* Waiting Time Analysis Card */}
-                <Card className="border-0 shadow-xl">
+                <Card className="border-0 shadow-pop">
                   <CardHeader>
                     <div className="flex items-start justify-between">
                       <div>
@@ -443,7 +443,7 @@ export function DashboardPage() {
                           {waitingAnalysis.totalNonValueAddTime}
                         </span>
                         <span className="text-lg text-muted-foreground">days</span>
-                        <span className="ml-auto text-sm font-medium text-amber-700 dark:text-amber-300">
+                        <span className="ml-auto text-sm font-medium text-muted-foreground">
                           {waitingAnalysis.percentageNonValueAdd}% non-value-add time
                         </span>
                       </div>
@@ -494,7 +494,7 @@ export function DashboardPage() {
                     </div>
 
                     <div className="mt-4 rounded-xl border border-rose-500/30 bg-gradient-to-r from-rose-500/10 to-red-500/5 p-4">
-                      <p className="flex items-start gap-2 text-sm font-medium text-rose-700 dark:text-rose-300">
+                      <p className="flex items-start gap-2 text-sm font-medium text-muted-foreground">
                         <span className="text-lg">🎯</span>
                         <span>
                           <strong>Priority Action:</strong> Expedite parts procurement process.
@@ -507,7 +507,7 @@ export function DashboardPage() {
                 </Card>
 
                 {/* Defects & Rework Analysis Card */}
-                <Card className="border-0 shadow-xl">
+                <Card className="border-0 shadow-pop">
                   <CardHeader>
                     <div className="flex items-start justify-between">
                       <div>
@@ -561,7 +561,7 @@ export function DashboardPage() {
                     </div>
 
                     <div className="rounded-xl border border-rose-500/30 bg-gradient-to-r from-rose-500/10 to-red-500/5 p-4">
-                      <p className="flex items-start gap-2 text-sm font-medium text-rose-700 dark:text-rose-300">
+                      <p className="flex items-start gap-2 text-sm font-medium text-muted-foreground">
                         <span className="text-lg">🔧</span>
                         <span>
                           <strong>Action Required:</strong> Focus technician training on{' '}
@@ -588,7 +588,7 @@ export function DashboardPage() {
                   <div className="h-px flex-1 bg-gradient-to-r from-border/50 to-transparent" />
                 </div>
 
-                <Card className="border-0 shadow-xl">
+                <Card className="border-0 shadow-pop">
                   <CardHeader>
                     <div className="flex items-start justify-between">
                       <div>
@@ -645,7 +645,7 @@ export function DashboardPage() {
 
                     {fiveSScore.overall < 90 && (
                       <div className="mt-4 rounded-xl border border-amber-500/30 bg-gradient-to-r from-amber-500/10 to-orange-500/5 p-4">
-                        <p className="flex items-start gap-2 text-sm font-medium text-amber-700 dark:text-amber-300">
+                        <p className="flex items-start gap-2 text-sm font-medium text-muted-foreground">
                           <span className="text-lg">💡</span>
                           <span>
                             Focus on improving <strong>Shine</strong> (washing bay usage) to reach 90% target.
@@ -661,7 +661,7 @@ export function DashboardPage() {
 
             {/* Pareto Analysis */}
             {paretoData.length > 0 && (
-              <Card className="border-0 shadow-xl">
+              <Card className="border-0 shadow-pop">
                 <CardHeader>
                   <div className="flex items-start justify-between">
                     <div>
@@ -700,7 +700,7 @@ export function DashboardPage() {
                   ))}
                   {paretoData.length > 0 && (
                     <div className="mt-6 rounded-xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 to-teal-500/5 p-4">
-                      <p className="flex items-start gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-300">
+                      <p className="flex items-start gap-2 text-sm font-medium text-muted-foreground">
                         <span className="text-lg">💡</span>
                         <span>
                           Fixing the top {Math.min(2, paretoData.length)} causes would eliminate approximately{' '}
@@ -719,7 +719,7 @@ export function DashboardPage() {
         {showChartsRow1 && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {can('chart.fleetStatus') && (
-              <Card className={cn('border-0 shadow-xl', can('chart.fleetCategory') ? 'lg:col-span-2' : 'lg:col-span-3')}>
+              <Card className={cn('border-0 shadow-pop', can('chart.fleetCategory') ? 'lg:col-span-2' : 'lg:col-span-3')}>
                 <CardHeader>
                   <CardTitle className="text-base">Fleet Status Distribution</CardTitle>
                 </CardHeader>
@@ -729,7 +729,7 @@ export function DashboardPage() {
               </Card>
             )}
             {can('chart.fleetCategory') && (
-              <Card className={cn('border-0 shadow-xl', !can('chart.fleetStatus') && 'lg:col-span-3')}>
+              <Card className={cn('border-0 shadow-pop', !can('chart.fleetStatus') && 'lg:col-span-3')}>
                 <CardHeader>
                   <CardTitle className="text-base">Fleet by Category</CardTitle>
                 </CardHeader>
@@ -744,7 +744,7 @@ export function DashboardPage() {
         {showChartsRow2 && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             {can('chart.branchUtil') && (
-              <Card className="border-0 shadow-xl">
+              <Card className="border-0 shadow-pop">
                 <CardHeader>
                   <CardTitle className="text-base">Branch Utilization</CardTitle>
                 </CardHeader>
@@ -758,7 +758,7 @@ export function DashboardPage() {
               </Card>
             )}
             {can('chart.workshopPerf') && (
-              <Card className="border-0 shadow-xl">
+              <Card className="border-0 shadow-pop">
                 <CardHeader>
                   <CardTitle className="text-base">Workshop Performance</CardTitle>
                 </CardHeader>
@@ -773,7 +773,7 @@ export function DashboardPage() {
               </Card>
             )}
             {can('chart.utilTrend') && (
-              <Card className="border-0 shadow-xl">
+              <Card className="border-0 shadow-pop">
                 <CardHeader>
                   <CardTitle className="text-base">Utilization Trend</CardTitle>
                 </CardHeader>
@@ -799,7 +799,7 @@ export function DashboardPage() {
 
         {/* Recent Activity */}
         {showActivity && (
-          <Card className="border-0 shadow-xl">
+          <Card className="border-0 shadow-pop">
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base">Recent Activity</CardTitle>

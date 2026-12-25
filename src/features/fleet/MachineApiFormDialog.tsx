@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ApiErrorNotice, describeApiError } from '@/components/common/ApiStatus';
+import { FormField, FormSection, FormSteps } from '@/components/common/FormLayout';
+import { useFormShortcuts } from '@/lib/useFormShortcuts';
+import { SELECT_CLASS, invalid } from '@/components/common/formClasses';
 import {
   useApiBranches, useCreateMachine, useMachineModels, useSubmission, useUpdateMachine,
 } from '@/hooks/useApiResources';
@@ -91,6 +94,8 @@ export function MachineApiFormDialog({ open, onClose, machine }: Props) {
   const missing = REQUIRED.filter((k) => !form[k].trim());
   const fieldErrors = error ? describeApiError(error).fieldErrors : {};
   const pending = createMachine.isPending || updateMachine.isPending || uploading;
+  const initial = machine ? fromMachine(machine) : EMPTY;
+  const dirty = certFile !== null || (Object.keys(initial) as (keyof FormState)[]).some((k) => form[k] !== initial[k]);
 
   const submit = async () => {
     setTouched(true);
@@ -147,107 +152,134 @@ export function MachineApiFormDialog({ open, onClose, machine }: Props) {
     }
   };
 
-  const text = (k: keyof FormState, type = 'text') => (
-    <div className="space-y-1" key={k}>
-      <label htmlFor={`mf-${k}`} className="text-xs font-medium text-muted-foreground">
-        {LABELS[k]}{REQUIRED.includes(k) && <span className="text-rose-500"> *</span>}
-      </label>
-      <Input id={`mf-${k}`} type={type} value={form[k]} onChange={(e) => set(k, e.target.value)} />
-      {touched && REQUIRED.includes(k) && !form[k].trim() && <p className="text-xs text-rose-500">{LABELS[k]} is required</p>}
-      {fieldErrors[k] && <p className="text-xs text-rose-500">{fieldErrors[k]}</p>}
-    </div>
+  useFormShortcuts({ open, dirty, onSubmit: () => { if (!pending) void submit(); } });
+  const filled = (keys: (keyof FormState)[]) => keys.every((k) => form[k].trim() !== '');
+  const stepError = (keys: (keyof FormState)[]) => keys.some((k) => !!fieldErrors[k] || (touched && REQUIRED.includes(k) && !form[k].trim()));
+  const steps = [
+    { id: 'mf-step-identification', title: 'Identification', done: filled(['fleetNo', 'assetNo', 'serialNo', 'modelId']), error: stepError(['fleetNo', 'assetNo', 'serialNo', 'modelId']) },
+    { id: 'mf-step-location', title: 'Location and status', done: filled(['branchId', 'currentLocation']), error: stepError(['branchId', 'currentLocation']) },
+    { id: 'mf-step-inspections', title: 'Inspections', optional: true, done: filled(['lastInspectionOn', 'nextInspectionOn']) },
+    ...(!isEdit ? [{
+      id: 'mf-step-tpc', title: 'Third party certificate (TPC)', optional: true,
+      done: withCert && certMissing.length === 0 && !certFileError, error: (touched && certMissing.length > 0) || !!certFileError,
+    }] : []),
+  ];
+  const errorOf = (k: keyof FormState) =>
+    fieldErrors[k] || (touched && REQUIRED.includes(k) && !form[k].trim() ? `${LABELS[k]} is required` : null);
+
+  const text = (k: keyof FormState, type = 'text', opts: { placeholder?: string; hint?: string } = {}) => (
+    <FormField key={k} label={LABELS[k]} htmlFor={`mf-${k}`} required={REQUIRED.includes(k)} error={errorOf(k)} hint={opts.hint}>
+      <Input
+        id={`mf-${k}`} type={type} value={form[k]} placeholder={opts.placeholder}
+        className={invalid(errorOf(k))} onChange={(e) => set(k, e.target.value)}
+      />
+    </FormField>
   );
 
-  const selectClass = 'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm';
+  const select = (k: keyof FormState, children: React.ReactNode, hint?: string) => (
+    <FormField label={LABELS[k]} htmlFor={`mf-${k}`} required={REQUIRED.includes(k)} error={errorOf(k)} hint={hint}>
+      <select id={`mf-${k}`} className={`${SELECT_CLASS} ${invalid(errorOf(k))}`} value={form[k]} onChange={(e) => set(k, e.target.value)}>
+        {children}
+      </select>
+    </FormField>
+  );
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-        <DialogHeader><DialogTitle>{isEdit ? 'Edit Machine' : 'Add Machine'}</DialogTitle></DialogHeader>
-        <div className="space-y-4">
+      <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{isEdit ? 'Edit Machine' : 'Add Machine'}</DialogTitle>
+          <DialogDescription>
+            {isEdit
+              ? 'Update the details of this machine. Fields marked * are required.'
+              : 'Register a machine in your fleet. Fields marked * are required; the TPC certificate can be added now or later.'}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex gap-6">
+        <FormSteps steps={steps} />
+        <div className="min-w-0 flex-1 space-y-4">
           {error != null && <ApiErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {text('fleetNo')}
-            {text('assetNo')}
-            {text('serialNo')}
-            <div className="space-y-1">
-              <label htmlFor="mf-modelId" className="text-xs font-medium text-muted-foreground">Model <span className="text-rose-500">*</span></label>
-              <select id="mf-modelId" className={selectClass} value={form.modelId} onChange={(e) => set('modelId', e.target.value)}>
+
+          <FormSection id="mf-step-identification" step={1} title="Identification" description="The numbers printed on the machine and its model." columns={3}>
+            {text('fleetNo', 'text', { placeholder: 'e.g. FL-1024' })}
+            {text('assetNo', 'text', { placeholder: 'e.g. AST-0091' })}
+            {text('serialNo', 'text', { placeholder: 'Manufacturer serial' })}
+            {select('modelId', (
+              <>
                 <option value="">Select a model</option>
                 {(models.data ?? []).map((m) => <option key={m.id} value={m.id}>{m.make} {m.model}</option>)}
-              </select>
-              {models.isSuccess && models.data.length === 0 && (
-                <p className="text-xs text-muted-foreground">No models yet. Add them in the Models app first.</p>
-              )}
-              {touched && !form.modelId && <p className="text-xs text-rose-500">Model is required</p>}
-              {fieldErrors.modelId && <p className="text-xs text-rose-500">{fieldErrors.modelId}</p>}
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="mf-branchId" className="text-xs font-medium text-muted-foreground">Branch <span className="text-rose-500">*</span></label>
-              <select id="mf-branchId" className={selectClass} value={form.branchId} onChange={(e) => set('branchId', e.target.value)}>
-                <option value="">Select a branch</option>
-                {(branches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-              </select>
-              {touched && !form.branchId && <p className="text-xs text-rose-500">Branch is required</p>}
-              {fieldErrors.branchId && <p className="text-xs text-rose-500">{fieldErrors.branchId}</p>}
-            </div>
-            {text('currentLocation')}
-            <div className="space-y-1">
-              <label htmlFor="mf-powerSource" className="text-xs font-medium text-muted-foreground">Power source</label>
-              <select id="mf-powerSource" className={selectClass} value={form.powerSource} onChange={(e) => set('powerSource', e.target.value)}>
+              </>
+            ), models.isSuccess && models.data.length === 0 ? 'No models yet. Add them in the Models app first.' : undefined)}
+            {select('powerSource', (
+              <>
                 <option value="">From model</option>
                 {POWER_SOURCES.map((p) => <option key={p} value={p}>{p}</option>)}
-              </select>
-            </div>
-            {text('manufactureYear', 'number')}
-            {text('hoursOperated', 'number')}
-            {!isEdit && (
-              <div className="space-y-1">
-                <label htmlFor="mf-operationalStatus" className="text-xs font-medium text-muted-foreground">Status</label>
-                <select id="mf-operationalStatus" className={selectClass} value={form.operationalStatus} onChange={(e) => set('operationalStatus', e.target.value)}>
-                  {CREATE_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </div>
+              </>
+            ))}
+            {text('manufactureYear', 'number', { placeholder: 'e.g. 2021' })}
+          </FormSection>
+
+          <FormSection id="mf-step-location" step={2} title="Location and status" description="Where the machine is kept and whether it can be hired." columns={isEdit ? 3 : 2}>
+            {select('branchId', (
+              <>
+                <option value="">Select a branch</option>
+                {(branches.data ?? []).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+              </>
+            ))}
+            {text('currentLocation', 'text', { placeholder: 'Yard, site or bay' })}
+            {text('hoursOperated', 'number', { placeholder: '0' })}
+            {!isEdit && select('operationalStatus', CREATE_STATUSES.map((s) => <option key={s} value={s}>{s}</option>))}
+            {isEdit && (
+              <p className="text-xs text-muted-foreground sm:col-span-full">
+                Allocated, On Hire and Transport are set by bookings and transport jobs; use the status action in the machine panel for manual overrides.
+              </p>
             )}
-            {isEdit && text('tpcExpiresOn', 'date')}
-            {isEdit && text('tpcSupplier')}
+          </FormSection>
+
+          <FormSection id="mf-step-inspections" step={3} title="Inspections" description="Dates of the last and the next scheduled inspection." columns={2}>
             {text('lastInspectionOn', 'date')}
             {text('nextInspectionOn', 'date')}
-          </div>
+            {isEdit && text('tpcExpiresOn', 'date')}
+            {isEdit && text('tpcSupplier')}
+          </FormSection>
+
           {!isEdit && (
-            <fieldset className="space-y-3 rounded-md border border-border p-3" data-testid="tpc-certificate-fields">
-              <legend className="px-1 text-sm font-medium">Third party certificate (TPC)</legend>
-              <p className="text-xs text-muted-foreground">Optional. Upload the certificate now, or later from the machine panel. It is listed with a download in the Fleet table.</p>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                {text('tpcId')}
+            <div data-testid="tpc-certificate-fields">
+              <FormSection
+                id="mf-step-tpc" step={4} title="Third party certificate (TPC)" columns={3}
+                description="Optional. Upload the certificate now, or later from the machine panel. It is listed with a download in the Fleet table."
+                aside={<span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Optional</span>}
+              >
+                {text('tpcId', 'text', { placeholder: 'Certificate number' })}
                 {text('tpcExpiresOn', 'date')}
-                {text('tpcSupplier')}
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="mf-tpcFile" className="text-xs font-medium text-muted-foreground">Certificate file (PDF, PNG or JPEG)</label>
-                <input
-                  ref={certInput} id="mf-tpcFile" type="file" accept={LICENSE_MIME.join(',')} className="block text-sm"
-                  onChange={(e) => setCertFile(e.target.files?.[0] ?? null)}
-                />
-                {certFile && (
-                  <button
-                    type="button" className="text-xs text-primary underline"
-                    onClick={() => { setCertFile(null); if (certInput.current) certInput.current.value = ''; }}
-                  >
-                    Remove file
-                  </button>
+                {text('tpcSupplier', 'text', { placeholder: 'Inspection company' })}
+                <FormField label="Certificate file (PDF, PNG or JPEG)" htmlFor="mf-tpcFile" full error={certFileError}>
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-input bg-muted/30 px-3 py-2.5">
+                    <input
+                      ref={certInput} id="mf-tpcFile" type="file" accept={LICENSE_MIME.join(',')}
+                      className="block min-w-0 flex-1 text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-primary/15"
+                      onChange={(e) => setCertFile(e.target.files?.[0] ?? null)}
+                    />
+                    {certFile && (
+                      <button
+                        type="button" className="text-xs font-medium text-primary hover:underline"
+                        onClick={() => { setCertFile(null); if (certInput.current) certInput.current.value = ''; }}
+                      >
+                        Remove file
+                      </button>
+                    )}
+                  </div>
+                </FormField>
+                {touched && certMissing.length > 0 && (
+                  <p role="alert" className="text-xs font-medium text-rose-600 sm:col-span-full">To save the certificate, also enter: {certMissing.join(', ')}</p>
                 )}
-                {certFileError && <p role="alert" className="text-xs text-rose-500">{certFileError}</p>}
-              </div>
-              {touched && certMissing.length > 0 && (
-                <p role="alert" className="text-xs text-rose-500">To save the certificate, also enter: {certMissing.join(', ')}</p>
-              )}
-              {Object.entries(fieldErrors).filter(([k]) => k.startsWith('tpcCertificate')).map(([k, v]) => (
-                <p key={k} className="text-xs text-rose-500">{v}</p>
-              ))}
-            </fieldset>
+                {Object.entries(fieldErrors).filter(([k]) => k.startsWith('tpcCertificate')).map(([k, v]) => (
+                  <p key={k} className="text-xs text-rose-600 sm:col-span-full">{v}</p>
+                ))}
+              </FormSection>
+            </div>
           )}
-          {isEdit && <p className="text-xs text-muted-foreground">Allocated, On Hire and Transport are set by bookings and transport jobs; use the status action in the machine panel for manual overrides.</p>}
+        </div>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

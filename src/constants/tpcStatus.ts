@@ -44,7 +44,7 @@ export function getTPCStatus(tpcExpiryDate?: string | null): TPCStatus {
       tier: 'unknown',
       daysRemaining: null,
       label: 'No TPC on record',
-      className: 'text-gray-600 bg-gray-100',
+      className: 'text-gray-600 bg-gray-100 dark:text-gray-300 dark:bg-gray-800',
       color: '#6b7280',
       needsAttention: true,
     };
@@ -100,7 +100,7 @@ export function getTPCStatus(tpcExpiryDate?: string | null): TPCStatus {
     tier: 'ok',
     daysRemaining: days,
     label: `Valid · ${days}d`,
-    className: 'text-green-800 bg-green-100',
+    className: 'text-green-800 bg-green-100 dark:text-green-300 dark:bg-green-950/40',
     color: '#16a34a',
     needsAttention: false,
   };

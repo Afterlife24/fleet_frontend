@@ -5,7 +5,8 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { SlideOver } from '@/components/common/SlideOver';
 import { LoadingState } from '@/components/common/EmptyState';
 import { ApiErrorNotice, ApiSessionGate } from '@/components/common/ApiStatus';
-import { DataTable, type Column } from '@/components/tables/DataTable';
+import { DataTable, type Column, type QuickFilter } from '@/components/tables/DataTable';
+import { useOpenOnParam } from '@/lib/useOpenOnParam';
 import { Button } from '@/components/ui/button';
 import { CollectionDetail } from '@/features/collection/CollectionDetail';
 import { InitiateDialog } from '@/features/collection/InitiateDialog';
@@ -22,6 +23,17 @@ function collectionDate(n: CollectionNote): string {
   const p = (v: number) => String(v).padStart(2, '0');
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
+
+const OPEN_STATUSES = new Set(['Draft', 'Scheduled', 'Picked Up']);
+const todayIso = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const quickFilters = (today: string): QuickFilter<CollectionNote>[] => [
+  { label: 'Open', test: (n) => OPEN_STATUSES.has(n.status) },
+  { label: 'Due today or late', test: (n) => OPEN_STATUSES.has(n.status) && collectionDate(n) <= today },
+  { label: 'Collected', test: (n) => n.status === 'Collected' },
+];
 
 export function CollectionNotePage() {
   return (
@@ -70,6 +82,13 @@ function CollectionNotes() {
     }
   };
 
+  // "+ New" / command palette: /docs/collection-note?new=1 opens the Initiate dialog.
+  useOpenOnParam(() => {
+    setPreselectMachine(undefined);
+    setPreselectBooking(undefined);
+    setDialogOpen(true);
+  });
+
   const handleCreated = (result: InitiateResult) => {
     if (result.ok && result.cn) {
       setDialogOpen(false);
@@ -113,8 +132,8 @@ function CollectionNotes() {
         return (
           <div className="flex flex-col" data-testid={`mqd-status-${n.id}`}>
             <span className={m.completed
-              ? 'inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700'
-              : 'inline-flex w-fit items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800'}
+              ? 'inline-flex w-fit items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300'
+              : 'inline-flex w-fit items-center gap-1 rounded-full bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-300'}
             >
               {m.completed ? <CheckCircle2 className="h-3 w-3" /> : <CircleDashed className="h-3 w-3" />}{m.status}
             </span>
@@ -150,6 +169,8 @@ function CollectionNotes() {
       <DataTable
         columns={columns}
         data={notes}
+        quickFilters={quickFilters(todayIso())}
+        activeRowKey={selectedId}
         searchable
         searchKeys={['number', 'fleetNo', 'customerName', 'bookingRef', 'invoiceNo', 'remarks']}
         initialSort={{ key: 'date', direction: 'desc' }}

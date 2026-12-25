@@ -5,7 +5,8 @@ export interface NavItem {
   label: string;
   path: string;
   icon: React.ComponentType<{ className?: string }>;
-  group: 'Operations' | 'Inspections' | 'Documents' | 'Management' | 'Workspace';
+  /** The sidebar section: a step of the rental flow, or Fleet, Insights, Setup. */
+  group: string;
   appId: string;
 }
 
@@ -38,16 +39,51 @@ export const WORKSPACE_ITEMS: NavItem[] = [
   { label: 'Settings', path: '/settings', icon: Settings, group: 'Workspace', appId: '__workspace__' },
 ];
 
-const byLabel = (a: NavItem, b: NavItem) => a.label.localeCompare(b.label);
-const inGroup = (g: NavItem['group']) => navItems.filter((i) => i.group === g).sort(byLabel);
+export interface NavGroup {
+  label: string;
+  /** Step number in the rental flow (1 Sell … 5 Bill); none for Home, Fleet, Insights and Setup. */
+  step?: number;
+  /** What happens in this step, shown as the heading's tooltip. */
+  hint: string;
+  items: NavItem[];
+}
 
-export const navGroups: { label: string; items: NavItem[] }[] = [
-  { label: 'Operations', items: inGroup('Operations') },
-  { label: 'Inspections', items: inGroup('Inspections') },
-  { label: 'Documents', items: inGroup('Documents') },
-  { label: 'Management', items: inGroup('Management') },
-  { label: 'Workspace', items: WORKSPACE_ITEMS },
+/**
+ * The sidebar follows the rental flow, in the order the work happens:
+ *   Home → 1 Sell → 2 Deliver → 3 On hire → 4 Return → 5 Bill, then Fleet, Insights and Setup.
+ * Within a step the pages are in flow order (e.g. Customer → CRM → Quotation → LPO), not alphabetical.
+ * Paths of an app not listed here fall into Insights, so a new app is never lost from the sidebar.
+ */
+const flowSections: { label: string; step?: number; hint: string; paths: string[] }[] = [
+  { label: 'Home', hint: 'Overview', paths: ['/'] },
+  { label: 'Sell', step: 1, hint: 'Customer, pipeline, quotation and the customer LPO', paths: ['/customer-ani', '/crm', '/crm/won', '/docs/quotation', '/docs/lpo'] },
+  { label: 'Deliver', step: 2, hint: 'Plan the booking, check the machine, transport it out and deliver', paths: ['/planner', '/inspections/pdi', '/transport', '/gate', '/docs/delivery-note'] },
+  { label: 'On hire', step: 3, hint: 'Machine at the customer site: condition record, checks and breakdowns', paths: ['/mqd', '/mandatory-checks', '/breakdowns', '/cross-hire', '/tracking', '/trucks', '/board', '/map'] },
+  { label: 'Return', step: 4, hint: 'Collect the machine and inspect it back in the yard', paths: ['/docs/collection-note', '/inspections/phi'] },
+  { label: 'Bill', step: 5, hint: 'Invoice, statement of account and payments', paths: ['/docs/invoice', '/docs/soa', '/docs/payment-receipt'] },
+  { label: 'Fleet', hint: 'Machines, models and the workshop', paths: ['/fleet', '/models', '/workshop', '/job-cards'] },
+  { label: 'Insights', hint: 'Reports and performance', paths: ['/overview', '/reports', '/reports/tripbase', '/sales-portal', '/statistics', '/six-sigma'] },
+  { label: 'Setup', hint: 'Company setup', paths: ['/branches'] },
 ];
+
+function buildGroups(): NavGroup[] {
+  const placed = new Set<string>();
+  const groups: NavGroup[] = flowSections.map((g) => {
+    const items = g.paths
+      .map((p) => navItems.find((i) => i.path === p))
+      .filter((i): i is NavItem => !!i)
+      .map((i) => ({ ...i, group: g.label }));
+    items.forEach((i) => placed.add(i.path));
+    return { label: g.label, step: g.step, hint: g.hint, items };
+  });
+  const rest = navItems.filter((i) => !placed.has(i.path)).map((i) => ({ ...i, group: 'Insights' }));
+  groups.find((g) => g.label === 'Insights')!.items.push(...rest);
+  const setup = groups.find((g) => g.label === 'Setup')!;
+  setup.items.push(...WORKSPACE_ITEMS.map((i) => ({ ...i, group: 'Setup' })));
+  return groups;
+}
+
+export const navGroups: NavGroup[] = buildGroups();
 
 /**
  * Filter the sidebar:
@@ -59,10 +95,10 @@ export const navGroups: { label: string; items: NavItem[] }[] = [
 export function getFilteredNavGroups(
   isAppActive: (appId: string) => boolean,
   isAdmin: boolean,
-): { label: string; items: NavItem[] }[] {
+): NavGroup[] {
   return navGroups
     .map((group) => ({
-      label: group.label,
+      ...group,
       items: group.items.filter((item) => {
         // Workspace items (Apps, Team, Settings) are ADMIN-ONLY. Regular
         // employees never see them — they only get the apps assigned to them.

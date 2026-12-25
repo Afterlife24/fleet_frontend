@@ -27,7 +27,7 @@ export function SixSigmaCard({
       iconBg: 'bg-gradient-to-br from-emerald-500/20 to-teal-500/10',
       iconColor: 'text-emerald-600 dark:text-emerald-400',
       badgeBg: 'bg-emerald-500/10 backdrop-blur-sm',
-      badgeColor: 'text-emerald-700 dark:text-emerald-300',
+      badgeColor: 'text-muted-foreground',
       borderColor: 'border-emerald-500/20',
       icon: TrendingUp,
       label: 'On Target',
@@ -38,7 +38,7 @@ export function SixSigmaCard({
       iconBg: 'bg-gradient-to-br from-amber-500/20 to-orange-500/10',
       iconColor: 'text-amber-600 dark:text-amber-400',
       badgeBg: 'bg-amber-500/10 backdrop-blur-sm',
-      badgeColor: 'text-amber-700 dark:text-amber-300',
+      badgeColor: 'text-muted-foreground',
       borderColor: 'border-amber-500/20',
       icon: Minus,
       label: 'Needs Improvement',
@@ -49,7 +49,7 @@ export function SixSigmaCard({
       iconBg: 'bg-gradient-to-br from-rose-500/20 to-red-500/10',
       iconColor: 'text-rose-600 dark:text-rose-400',
       badgeBg: 'bg-rose-500/10 backdrop-blur-sm',
-      badgeColor: 'text-rose-700 dark:text-rose-300',
+      badgeColor: 'text-muted-foreground',
       borderColor: 'border-rose-500/20',
       icon: TrendingDown,
       label: 'Below Target',
@@ -62,7 +62,7 @@ export function SixSigmaCard({
 
   return (
     <Card className={cn(
-      'group relative overflow-hidden transition-all duration-300 hover:shadow-xl',
+      'group relative overflow-hidden transition-all duration-300 hover:shadow-pop',
       config.glowColor,
       config.borderColor
     )}>

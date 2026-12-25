@@ -4,7 +4,7 @@ import { Building2 } from 'lucide-react';
 export function NotFoundPage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background p-6 text-center">
-      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-xl bg-sky-600 text-white">
+      <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-white shadow-md shadow-primary/25">
         <Building2 className="h-7 w-7" />
       </div>
       <p className="text-5xl font-bold text-foreground">404</p>

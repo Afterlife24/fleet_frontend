@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ApiErrorNotice } from '@/components/common/ApiStatus';
+import { FormField } from '@/components/common/FormLayout';
+import { invalid } from '@/components/common/formClasses';
 import { SectionTitle } from '@/components/common/InfoGrid';
 import { TPCBadge } from '@/components/common/TPCBadge';
 import { useSubmission } from '@/hooks/useApiResources';
@@ -53,7 +55,7 @@ export function MachineTpcCertificatesSection({ machineId, fleetNo }: { machineI
       {licenses.isSuccess && mine.length === 0 && <p className="py-2 text-sm text-muted-foreground">No TPC certificate uploaded.</p>}
       <div className="space-y-2">
         {mine.map((l, i) => (
-          <div key={l.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
+          <div key={l.id} className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card">
             <FileText className="h-5 w-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-foreground">
@@ -108,30 +110,29 @@ export function TpcCertificateDialog({ open, machineId, fleetNo, onClose }: { op
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Add TPC certificate</DialogTitle>
           <DialogDescription>{fleetNo}: TPC ID, expiry date and the certificate file. The fleet's TPC expiry becomes this date.</DialogDescription>
         </DialogHeader>
         <div className="space-y-3">
           {error != null && <ApiErrorNotice error={error} />}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="tpc-id" className="text-xs font-medium text-muted-foreground">TPC ID <span className="text-rose-500">*</span></label>
-              <Input id="tpc-id" maxLength={100} value={tpcId} onChange={(e) => setTpcId(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="tpc-expiry" className="text-xs font-medium text-muted-foreground">Expiry date <span className="text-rose-500">*</span></label>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <FormField label="TPC ID" htmlFor="tpc-id" required hint="The number printed on the certificate.">
+              <Input id="tpc-id" maxLength={100} value={tpcId} placeholder="e.g. TPC-2024-0153" onChange={(e) => setTpcId(e.target.value)} />
+            </FormField>
+            <FormField label="Expiry date" htmlFor="tpc-expiry" required>
               <Input id="tpc-expiry" type="date" value={expiresOn} onChange={(e) => setExpiresOn(e.target.value)} />
-            </div>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="tpc-file" className="text-xs font-medium text-muted-foreground">Certificate file (PDF, PNG or JPEG) <span className="text-rose-500">*</span></label>
-            <input
-              id="tpc-file" type="file" accept={LICENSE_MIME.join(',')} className="block text-sm"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-            />
-            {fileError && <p role="alert" className="text-xs text-rose-600">{fileError}</p>}
+            </FormField>
+            <FormField label="Certificate file (PDF, PNG or JPEG)" htmlFor="tpc-file" required full error={fileError}>
+              <div className={`rounded-lg border border-dashed border-input bg-muted/30 px-3 py-2.5 ${invalid(fileError)}`}>
+                <input
+                  id="tpc-file" type="file" accept={LICENSE_MIME.join(',')}
+                  className="block w-full min-w-0 text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-primary/15"
+                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                />
+              </div>
+            </FormField>
           </div>
         </div>
         <DialogFooter>

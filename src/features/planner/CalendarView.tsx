@@ -117,7 +117,7 @@ export function CalendarView({ onSelectBooking }: CalendarViewProps = {}) {
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
-          <div className="text-sm font-medium text-gray-700">
+          <div className="text-sm font-medium text-foreground">
             {format(baseDate, 'MMM d, yyyy')} - {format(addDays(baseDate, 13), 'MMM d, yyyy')}
           </div>
         </div>
@@ -131,11 +131,11 @@ export function CalendarView({ onSelectBooking }: CalendarViewProps = {}) {
         <div className="overflow-x-auto">
           <table className="w-full border-collapse">
             <thead>
-              <tr className="bg-gray-100 border-b-2 border-gray-300">
+              <tr className="bg-muted border-b-2 border-border">
                 {/* Machine column header */}
-                <th className="sticky left-0 z-20 bg-gray-100 p-3 text-left border-r-2 border-gray-300 min-w-[200px]">
-                  <div className="font-semibold text-sm text-gray-700">Machine</div>
-                  <div className="text-xs text-gray-500">Model / Fleet #</div>
+                <th className="sticky left-0 z-20 bg-muted p-3 text-left border-r-2 border-border min-w-[200px]">
+                  <div className="font-semibold text-sm text-foreground">Machine</div>
+                  <div className="text-xs text-muted-foreground">Model / Fleet #</div>
                 </th>
 
                 {/* Day headers */}
@@ -143,14 +143,14 @@ export function CalendarView({ onSelectBooking }: CalendarViewProps = {}) {
                   <th
                     key={day.dateStr}
                     className={cn(
-                      "p-2 text-center border-r border-gray-200 min-w-[100px]",
-                      day.dayName === 'Sun' && "bg-gray-50"
+                      "p-2 text-center border-r border-border min-w-[100px]",
+                      day.dayName === 'Sun' && "bg-muted/40"
                     )}
                   >
-                    <div className="font-semibold text-sm text-gray-900">
+                    <div className="font-semibold text-sm text-foreground">
                       {day.dayName.toUpperCase()}
                     </div>
-                    <div className="text-xs text-gray-600">{day.dayNum}</div>
+                    <div className="text-xs text-muted-foreground">{day.dayNum}</div>
                   </th>
                 ))}
               </tr>
@@ -161,7 +161,7 @@ export function CalendarView({ onSelectBooking }: CalendarViewProps = {}) {
                 const rowBgColor = getMachineRowColor(machine.powerSource, machine.category);
 
                 return (
-                  <tr key={machine.id} className="border-b border-gray-200">
+                  <tr key={machine.id} className="border-b border-border">
                     {/* Machine info column */}
                     <td
                       className="sticky left-0 z-10 border-r-2 border-gray-300 p-3"
@@ -184,7 +184,7 @@ export function CalendarView({ onSelectBooking }: CalendarViewProps = {}) {
                       const nextDayCustomer = getNextDayCustomer(machine.id, day.dateStr);
 
                       return (
-                        <td key={day.dateStr} className="p-0 border-r border-gray-200">
+                        <td key={day.dateStr} className="p-0 border-r border-border">
                           <CalendarCell
                             date={day.dateStr}
                             booking={booking ? {
@@ -223,7 +223,7 @@ export function CalendarView({ onSelectBooking }: CalendarViewProps = {}) {
         </div>
 
         {/* Summary footer */}
-        <div className="bg-gray-50 border-t-2 border-gray-300 p-3 text-xs text-gray-600">
+        <div className="bg-muted/40 border-t-2 border-border p-3 text-xs text-muted-foreground">
           <div className="flex items-center justify-between">
             <div>
               Total Machines: <span className="font-semibold">{sortedMachines.length}</span>

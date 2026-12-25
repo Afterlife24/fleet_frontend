@@ -8,6 +8,7 @@ import { appForPath, landingPathForActiveApps } from '@/constants/apps';
 
 // Lazy load pages
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage').then(m => ({ default: m.DashboardPage })));
+const TodayPage = lazy(() => import('@/features/today/TodayPage').then(m => ({ default: m.TodayPage })));
 const FleetPage = lazy(() => import('@/features/fleet/FleetPage').then(m => ({ default: m.FleetPage })));
 const PlannerPage = lazy(() => import('@/features/planner/PlannerPage').then(m => ({ default: m.PlannerPage })));
 const WorkshopPage = lazy(() => import('@/features/workshop/WorkshopPage').then(m => ({ default: m.WorkshopPage })));
@@ -83,7 +84,7 @@ function HomeLanding() {
   const getActiveApps = useOrgStore((s) => s.getActiveApps);
   const roleCanAccessApp = useOrgStore((s) => s.roleCanAccessApp);
 
-  if (!user) return <Suspense fallback={<LoadingState />}><DashboardPage /></Suspense>;
+  if (!user) return <Suspense fallback={<LoadingState />}><TodayPage /></Suspense>;
 
   const isAdmin = user.isOwner || user.role === 'Managing Director' || user.role === 'Executive Manager';
   // An employee only lands among the apps their role can access.
@@ -96,7 +97,7 @@ function HomeLanding() {
   if (landing === '/apps' && !isAdmin) return <NoAppsLanding />;
   if (landing !== '/') return <Navigate to={landing} replace />;
 
-  return <Suspense fallback={<LoadingState />}><DashboardPage /></Suspense>;
+  return <Suspense fallback={<LoadingState />}><TodayPage /></Suspense>;
 }
 
 function NoAppsLanding() {
@@ -134,6 +135,7 @@ export function AppRouter() {
           }
         >
           <Route path="/" element={<HomeLanding />} />
+          <Route path="/overview" element={<AppGuard><Suspense fallback={<LoadingState />}><DashboardPage /></Suspense></AppGuard>} />
           <Route path="/apps" element={<AdminGuard><Suspense fallback={<LoadingState />}><AppsPage /></Suspense></AdminGuard>} />
           <Route path="/fleet" element={<AppGuard><Suspense fallback={<LoadingState />}><FleetPage /></Suspense></AppGuard>} />
           <Route path="/planner" element={<AppGuard><Suspense fallback={<LoadingState />}><PlannerPage /></Suspense></AppGuard>} />

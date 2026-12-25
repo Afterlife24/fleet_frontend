@@ -236,7 +236,7 @@ export function BreakdownsPage() {
             {selected.technicianName && (
               <>
                 <SectionTitle>Technician Assignment</SectionTitle>
-                <div className="flex items-center gap-3 rounded-lg border border-border p-3">
+                <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card">
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-sky-100 dark:bg-sky-950/40">
                     <User className="h-5 w-5 text-sky-600 dark:text-sky-400" />
                   </div>
@@ -264,7 +264,7 @@ export function BreakdownsPage() {
                 <SectionTitle>Parts Used</SectionTitle>
                 <div className="flex flex-wrap gap-1.5">
                   {selected.partsUsed.map((part, i) => (
-                    <span key={i} className="rounded-md border border-border bg-muted px-2 py-1 text-xs text-foreground">{part}</span>
+                    <span key={i} className="rounded-lg border border-border bg-muted px-2 py-1 text-xs text-foreground">{part}</span>
                   ))}
                 </div>
               </>

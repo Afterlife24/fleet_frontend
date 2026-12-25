@@ -1,7 +1,10 @@
-﻿import { useState, useMemo } from 'react';
+﻿import { useEffect, useState, useMemo } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { PageHeader } from '@/components/common/PageHeader';
 import { KPICard } from '@/components/common/KPICard';
-import { DataTable, type Column } from '@/components/tables/DataTable';
+import { DataTable, type Column, type QuickFilter } from '@/components/tables/DataTable';
+import { RecordHeader } from '@/components/common/RecordHeader';
+import { useOpenOnParam } from '@/lib/useOpenOnParam';
 import { SlideOver } from '@/components/common/SlideOver';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { InfoGrid, InfoRow, SectionTitle } from '@/components/common/InfoGrid';
@@ -21,11 +24,18 @@ import { downloadBlob } from '@/services/collectionPdf';
 import { useAuthStore } from '@/store/authStore';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
-  Plus, Users2, Download, Filter, WifiHigh, Building2, CreditCard,
+  Plus, Users2, Download, Filter, WifiHigh, Building2, CreditCard, Pencil,
 } from 'lucide-react';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
 
 const STATUSES: (CustomerANIStatus | 'All')[] = ['All', 'Active', 'Inactive', 'Suspended', 'Blacklisted'];
+
+/** Data-quality chips: records missing what agreements and invoices print. */
+const QUICK_FILTERS: QuickFilter<CustomerANI>[] = [
+  { label: 'Missing company email', test: (r) => !r.companyEmail?.trim() },
+  { label: 'Missing TRN', test: (r) => !r.trn?.trim() },
+  { label: 'Missing contact', test: (r) => !r.attn?.trim() || !r.contactNumber?.trim() || !r.email?.trim() },
+];
 
 /** Customers screen. Reads and writes `/api/v1/customers`; waits for the API session. */
 export function CustomerANIPage() {
@@ -48,6 +58,20 @@ function CustomersScreen() {
   const [editTarget, setEditTarget] = useState<CustomerANI | undefined>(undefined);
   const [exporting, setExporting] = useState(false);
   const companyName = useAuthStore((s) => s.user?.orgName) ?? 'Company';
+
+  // "+ New" and the command palette open the form with ?new=1, and a customer's details with ?id=<customerId>.
+  useOpenOnParam(() => { setEditTarget(undefined); setFormOpen(true); });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const idParam = searchParams.get('id');
+  useEffect(() => {
+    if (!idParam || !records) return;
+    const found = (records as CustomerANI[]).find((r) => r.id === idParam);
+    if (found) setSelected(found);
+    const next = new URLSearchParams(searchParams);
+    next.delete('id');
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idParam, records]);
 
   const data = useMemo(
     () =>
@@ -115,6 +139,11 @@ function CustomersScreen() {
   const exportCsv = () => {
     downloadBlob(new Blob([customersCsv(data)], { type: 'text/csv;charset=utf-8' }), exportFileName('csv'));
     toastSuccess(`Exported ${data.length} customer${data.length === 1 ? '' : 's'} to CSV`);
+  };
+  const exportSelectedCsv = (rows: CustomerANI[], clear: () => void) => {
+    downloadBlob(new Blob([customersCsv(rows)], { type: 'text/csv;charset=utf-8' }), exportFileName('csv'));
+    toastSuccess(`Exported ${rows.length} customer${rows.length === 1 ? '' : 's'} to CSV`);
+    clear();
   };
   const exportPdf = async () => {
     setExporting(true);
@@ -211,6 +240,14 @@ function CustomersScreen() {
           initialSort={{ key: 'customerName', direction: 'asc' }}
           onRowClick={setSelected}
           rowKey={(r) => r.id}
+          activeRowKey={selected?.id ?? null}
+          quickFilters={QUICK_FILTERS}
+          selectable
+          bulkActions={(rows, clear) => (
+            <Button size="sm" variant="outline" onClick={() => exportSelectedCsv(rows, clear)}>
+              <Download className="mr-1.5 h-4 w-4" /> Export selected (CSV)
+            </Button>
+          )}
           pageSize={15}
           emptyMessage="No customers found."
         />
@@ -223,6 +260,31 @@ function CustomersScreen() {
       >
         {selected && (
           <div className="space-y-5">
+            <RecordHeader
+              icon={Building2}
+              title={selected.customerName}
+              subtitle={selected.address || undefined}
+              status={selected.status}
+              facts={[
+                { label: 'Company email', value: selected.companyEmail || '—' },
+                { label: 'Contact', value: selected.attn || '—' },
+                { label: 'Phone', value: selected.contactNumber || '—' },
+                { label: 'TRN', value: selected.trn || '—' },
+              ]}
+              primary={(
+                <Button size="sm" asChild>
+                  <Link to="/crm?new=1"><Plus className="mr-1.5 h-4 w-4" />New quotation</Link>
+                </Button>
+              )}
+              actions={(
+                <Button
+                  size="sm" variant="outline" aria-label={`Edit ${selected.customerName}`}
+                  onClick={() => { setEditTarget(selected); setSelected(null); setFormOpen(true); }}
+                >
+                  <Pencil className="mr-1.5 h-4 w-4" /> Edit customer
+                </Button>
+              )}
+            />
             <div className="flex items-center justify-between rounded-xl border border-border bg-muted/30 p-4">
               <div>
                 <p className="text-sm font-semibold text-foreground">Status</p>

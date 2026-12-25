@@ -1,10 +1,11 @@
 ﻿import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
+  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Label } from '@/components/ui/label';
+import { FormField, FormSection } from '@/components/common/FormLayout';
+import { SELECT_CLASS, TEXTAREA_CLASS } from '@/components/common/formClasses';
 import { Input } from '@/components/ui/input';
 import { ApiErrorNotice, describeApiError } from '@/components/common/ApiStatus';
 import {
@@ -13,7 +14,7 @@ import {
 import { customerStatusToApi } from '@/services/api/mappers';
 import type { CustomerANI } from '@/types/customerani';
 import { toastSuccess } from '@/lib/toast-helper';
-import { cn } from '@/lib/utils';
+import { confirmDiscard, useFormShortcuts } from '@/lib/useFormShortcuts';
 
 interface FormValues {
   customerName: string;
@@ -65,7 +66,7 @@ export function CustomerANIFormDialog({ open, onClose, editRecord }: Props) {
   const [reloading, setReloading] = useState(false);
 
   const {
-    register, handleSubmit, reset, setError, formState: { errors },
+    register, handleSubmit, reset, setError, formState: { errors, isDirty },
   } = useForm<FormValues>({ defaultValues: EMPTY });
 
   useEffect(() => {
@@ -134,6 +135,10 @@ export function CustomerANIFormDialog({ open, onClose, editRecord }: Props) {
     }
   };
 
+  // Ctrl/Cmd+Enter saves; closing with unsaved changes asks first.
+  useFormShortcuts({ open, dirty: isDirty, onSubmit: () => { if (!pending) void handleSubmit(onSubmit)(); } });
+  const requestClose = () => { void confirmDiscard(isDirty).then((ok) => { if (ok) onClose(); }); };
+
   const reload = async () => {
     if (!editRecord) return;
     setReloading(true);
@@ -149,166 +154,101 @@ export function CustomerANIFormDialog({ open, onClose, editRecord }: Props) {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-2xl">
+    <Dialog open={open} onOpenChange={(o) => !o && requestClose()}>
+      <DialogContent className="max-h-[92vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isEdit ? 'Edit Customer' : 'New Customer'}</DialogTitle>
+          <DialogTitle>{isEdit ? 'Edit customer' : 'New customer'}</DialogTitle>
+          <DialogDescription>
+            {isEdit ? `${editRecord?.customerName ?? ''}. ` : ''}Fields marked * are required.
+          </DialogDescription>
         </DialogHeader>
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
           {apiError != null && <ApiErrorNotice error={apiError} onReload={() => void reload()} reloading={reloading} />}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-
-            <p className="sm:col-span-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Company</p>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="customerName">Company Name <span className="text-rose-500">*</span></Label>
+          <FormSection step={1} title="Company" description="The customer's legal name, tax number and company email (printed on agreements and invoices).">
+            <FormField label="Company Name" htmlFor="customerName" required error={errors.customerName?.message}>
               <Input
-                id="customerName"
+                id="customerName" autoFocus
                 {...register('customerName', { validate: (v) => v.trim() !== '' || 'Company name is required' })}
-                placeholder="e.g. ABC Company LLC"
-                className={cn(errors.customerName && 'border-rose-400')}
+                placeholder="e.g. ABC Company LLC" aria-invalid={!!errors.customerName}
               />
-              {errors.customerName && <p className="text-xs text-rose-500">{errors.customerName.message}</p>}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="trn">TRN (Tax Reg. No.) <span className="text-rose-500">*</span></Label>
+            </FormField>
+            <FormField label="TRN (Tax Reg. No.)" htmlFor="trn" required error={errors.trn?.message}>
+              <Input id="trn" {...register('trn', { required: 'TRN is required' })} placeholder="e.g. 100412345600003" aria-invalid={!!errors.trn} />
+            </FormField>
+            <FormField label="Company Email" htmlFor="companyEmail" required full error={errors.companyEmail?.message}>
               <Input
-                id="trn"
-                {...register('trn', { required: 'TRN is required' })}
-                placeholder="e.g. 100412345600003"
-                className={cn(errors.trn && 'border-rose-400')}
-              />
-              {errors.trn && <p className="text-xs text-rose-500">{errors.trn.message}</p>}
-            </div>
-            <div className="sm:col-span-2 space-y-1.5">
-              <Label htmlFor="companyEmail">Company Email <span className="text-rose-500">*</span></Label>
-              <Input
-                id="companyEmail" type="email"
+                id="companyEmail" type="email" autoComplete="email"
                 {...register('companyEmail', {
                   validate: (v) => (v.trim() === '' ? 'Company email is required' : EMAIL_RE.test(v.trim()) || 'Enter a valid email'),
                 })}
-                placeholder="info@company.com"
-                className={cn(errors.companyEmail && 'border-rose-400')}
+                placeholder="info@company.com" aria-invalid={!!errors.companyEmail}
               />
-              {errors.companyEmail && <p className="text-xs text-rose-500">{errors.companyEmail.message}</p>}
-            </div>
-            <p className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Point of contact</p>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="attn">Contact Person <span className="text-rose-500">*</span></Label>
+            </FormField>
+          </FormSection>
+          <FormSection step={2} title="Point of contact" description="The person you deal with. New quotations use these as the POC details.">
+            <FormField label="Contact Person" htmlFor="attn" required error={errors.attn?.message}>
               <Input
                 id="attn"
                 {...register('attn', { validate: (v) => v.trim() !== '' || 'Contact person is required' })}
-                placeholder="e.g. Mr KLM"
-                className={cn(errors.attn && 'border-rose-400')}
+                placeholder="e.g. Mr KLM" aria-invalid={!!errors.attn}
               />
-              {errors.attn && <p className="text-xs text-rose-500">{errors.attn.message}</p>}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="contactNumber">Contact Phone <span className="text-rose-500">*</span></Label>
+            </FormField>
+            <FormField label="Contact Phone" htmlFor="contactNumber" required error={errors.contactNumber?.message}>
               <Input
-                id="contactNumber"
+                id="contactNumber" type="tel" autoComplete="tel"
                 {...register('contactNumber', { validate: (v) => v.trim() !== '' || 'Contact phone is required' })}
-                placeholder="+971 50 1234567"
-                className={cn(errors.contactNumber && 'border-rose-400')}
+                placeholder="+971 50 1234567" aria-invalid={!!errors.contactNumber}
               />
-              {errors.contactNumber && <p className="text-xs text-rose-500">{errors.contactNumber.message}</p>}
-            </div>
-
-            <div className="sm:col-span-2 space-y-1.5">
-              <Label htmlFor="email">Contact Email <span className="text-rose-500">*</span></Label>
+            </FormField>
+            <FormField label="Contact Email" htmlFor="email" required full error={errors.email?.message}>
               <Input
                 id="email" type="email"
                 {...register('email', {
                   validate: (v) => (v.trim() === '' ? 'Contact email is required' : EMAIL_RE.test(v.trim()) || 'Enter a valid email'),
                 })}
-                placeholder="accounts@company.com"
-                className={cn(errors.email && 'border-rose-400')}
+                placeholder="accounts@company.com" aria-invalid={!!errors.email}
               />
-              {errors.email && <p className="text-xs text-rose-500">{errors.email.message}</p>}
-            </div>
-
-            <p className="sm:col-span-2 pt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Account</p>
-            <div className="space-y-1.5">
-              <Label htmlFor="attl">ATTL (Credit Limit AED)</Label>
-              <Input id="attl" type="number" min={0} step={1000} {...register('attl', { valueAsNumber: true })} placeholder="500000" />
-              {errors.attl && <p className="text-xs text-rose-500">{errors.attl.message}</p>}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="branchId">Branch</Label>
-              <select
-                id="branchId"
-                {...register('branchId')}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              >
+            </FormField>
+          </FormSection>
+          <FormSection step={3} title="Account and address" description="Credit limit, branch, status and where to deliver and send invoices.">
+            <FormField label="ATTL (Credit Limit AED)" htmlFor="attl" hint="0 means no limit set." error={errors.attl?.message}>
+              <Input id="attl" type="number" min={0} step={1000} inputMode="numeric" {...register('attl', { valueAsNumber: true })} placeholder="500000" />
+            </FormField>
+            <FormField label="Branch" htmlFor="branchId" hint="Only active branches are listed.">
+              <select id="branchId" {...register('branchId')} className={SELECT_CLASS}>
                 <option value="">No branch</option>
                 {/* The company's branches (Branches plugin); archived branches are not offered. */}
                 {(branches.data ?? [])
                   .filter((b) => b.active || b.id === editRecord?.branchId)
                   .map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
               </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="status">Status</Label>
-              <select
-                id="status"
-                {...register('status')}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              >
+            </FormField>
+            <FormField label="Status" htmlFor="status">
+              <select id="status" {...register('status')} className={SELECT_CLASS}>
                 <option value="Active">Active</option>
                 <option value="Inactive">Inactive</option>
                 <option value="Suspended">Suspended</option>
                 <option value="Blacklisted">Blacklisted</option>
               </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="aniRavaliActive">ANI Ravali</Label>
-              <select
-                id="aniRavaliActive"
-                {...register('aniRavaliActive', { setValueAs: (v) => v === 'true' || v === true })}
-                className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              >
+            </FormField>
+            <FormField label="ANI Ravali" htmlFor="aniRavaliActive">
+              <select id="aniRavaliActive" {...register('aniRavaliActive', { setValueAs: (v) => v === 'true' || v === true })} className={SELECT_CLASS}>
                 <option value="false">Inactive</option>
                 <option value="true">Active</option>
               </select>
-            </div>
-
-            <div className="sm:col-span-2 space-y-1.5">
-              <Label htmlFor="address">Address <span className="text-rose-500">*</span></Label>
-              <Input
-                id="address"
-                {...register('address', { required: 'Address is required' })}
-                placeholder="e.g. 42 Sheikh Zayed Rd, Dubai, UAE"
-                className={cn(errors.address && 'border-rose-400')}
-              />
-              {errors.address && <p className="text-xs text-rose-500">{errors.address.message}</p>}
-            </div>
-
-            <div className="sm:col-span-2 space-y-1.5">
-              <Label htmlFor="billingAddress">Billing Address</Label>
+            </FormField>
+            <FormField label="Address" htmlFor="address" required full error={errors.address?.message}>
+              <Input id="address" autoComplete="street-address" {...register('address', { required: 'Address is required' })} placeholder="e.g. 42 Sheikh Zayed Rd, Dubai, UAE" aria-invalid={!!errors.address} />
+            </FormField>
+            <FormField label="Billing Address" htmlFor="billingAddress" full hint="Leave empty when it is the same as the address.">
               <Input id="billingAddress" {...register('billingAddress')} placeholder="Same as address if not different" />
-            </div>
-
-            <div className="sm:col-span-2 space-y-1.5">
-              <Label htmlFor="notes">Notes</Label>
-              <textarea
-                id="notes"
-                {...register('notes')}
-                rows={2}
-                placeholder="Optional notes…"
-                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              />
-            </div>
-          </div>
-
+            </FormField>
+            <FormField label="Notes" htmlFor="notes" full>
+              <textarea id="notes" {...register('notes')} rows={2} placeholder="Optional notes…" className={TEXTAREA_CLASS} />
+            </FormField>
+          </FormSection>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={requestClose}>Cancel</Button>
             <Button type="submit" disabled={pending}>
               {pending ? 'Saving…' : isEdit ? 'Save Changes' : 'Create Customer'}
             </Button>

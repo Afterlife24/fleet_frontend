@@ -157,6 +157,11 @@ describe('HireAgreementPage (API)', () => {
     const cell = await screen.findByText(AGREEMENT_NO);
     const buttons = within(cell.closest('tr') as HTMLElement).getAllByRole('button');
     fireEvent.click(buttons[buttons.length - 1]);
+    // Asks first, in the app's confirmation dialog; nothing changes until it is confirmed.
+    const dialog = await screen.findByTestId('confirm-dialog');
+    expect(dialog.textContent).toContain(`Cancel agreement ${AGREEMENT_NO}?`);
+    expect(api.agreements.update).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel agreement' }));
     await waitFor(() => expect(api.agreements.update).toHaveBeenCalledTimes(1));
     expect(api.agreements.update.mock.calls[0]).toEqual(['ha1', 2, { status: 'Cancelled' }]);
   });

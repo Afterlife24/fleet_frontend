@@ -7,11 +7,11 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Card } from '@/components/ui/card';
+import { FormField as LayoutField, FormSection } from '@/components/common/FormLayout';
+import { invalid } from '@/components/common/formClasses';
 import { useBranches, useCreateUser, useUpdateUser } from '@/hooks/useQueries';
 import { toastSuccess, toastError } from '@/lib/toast-helper';
 import { User } from '@/types';
-import { Label } from '@/components/ui/label';
 
 const userSchema = z.object({
   name:      z.string().min(2, 'Name must be at least 2 characters'),
@@ -113,109 +113,91 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
         </DialogHeader>
         
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            {/* Basic Information */}
-            <Card className="p-4 bg-muted/30">
-              <h3 className="text-sm font-semibold mb-3">Basic Information</h3>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField control={form.control} name="name" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Full Name</FormLabel>
-                    <FormControl><Input placeholder="John Doe" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <FormSection step={1} title="Basic Information" description="Who the user is and how to reach them.">
+              <FormField control={form.control} name="name" render={({ field, fieldState }) => (
+                <LayoutField label="Full Name" htmlFor="uf-name" required error={fieldState.error?.message}>
+                  <Input id="uf-name" placeholder="John Doe" className={invalid(fieldState.error)} {...field} />
+                </LayoutField>
+              )} />
 
-                <FormField control={form.control} name="email" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Email Address</FormLabel>
-                    <FormControl><Input type="email" placeholder="john@example.com" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+              <FormField control={form.control} name="email" render={({ field, fieldState }) => (
+                <LayoutField label="Email Address" htmlFor="uf-email" required error={fieldState.error?.message}>
+                  <Input id="uf-email" type="email" placeholder="john@example.com" className={invalid(fieldState.error)} {...field} />
+                </LayoutField>
+              )} />
 
-                <FormField control={form.control} name="phone" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Phone Number</FormLabel>
-                    <FormControl><Input placeholder="+971 50 123 4567" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+              <FormField control={form.control} name="phone" render={({ field, fieldState }) => (
+                <LayoutField label="Phone Number" htmlFor="uf-phone" required error={fieldState.error?.message}>
+                  <Input id="uf-phone" placeholder="+971 50 123 4567" className={invalid(fieldState.error)} {...field} />
+                </LayoutField>
+              )} />
 
-                <FormField control={form.control} name="status" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Status</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="Active">Active</SelectItem>
-                        <SelectItem value="Inactive">Inactive</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
-            </Card>
+              <FormField control={form.control} name="status" render={({ field, fieldState }) => (
+                <LayoutField label="Status" htmlFor="uf-status" required error={fieldState.error?.message}>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <SelectTrigger id="uf-status"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Active">Active</SelectItem>
+                      <SelectItem value="Inactive">Inactive</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </LayoutField>
+              )} />
+            </FormSection>
 
-            {/* Role & Branch */}
-            <Card className="p-4 bg-muted/30">
-              <h3 className="text-sm font-semibold mb-3">Role & Assignment</h3>
-              <div className="grid grid-cols-2 gap-4">
-                <FormField control={form.control} name="role" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Role (§7)</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue placeholder="Select role" /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        <SelectItem value="Security">Security (Gate only)</SelectItem>
-                        <SelectItem value="Site Supervisor">Site Supervisor</SelectItem>
-                        <SelectItem value="Field Technician">Field Technician</SelectItem>
-                        <SelectItem value="PHI/PDI Checker">PHI/PDI Checker</SelectItem>
-                        <SelectItem value="Workshop Coordinator">Workshop Coordinator</SelectItem>
-                        <SelectItem value="Workshop Manager">Workshop Manager</SelectItem>
-                        <SelectItem value="Procurement">Procurement (Parts only)</SelectItem>
-                        <SelectItem value="Ops Executive">Ops Executive / Hire Desk</SelectItem>
-                        <SelectItem value="Operations Manager">Operations Manager</SelectItem>
-                        <SelectItem value="Sales Executive">Sales Executive</SelectItem>
-                        <SelectItem value="Sales Manager">Sales Manager</SelectItem>
-                        <SelectItem value="Finance">Finance / Credit Control</SelectItem>
-                        <SelectItem value="Executive Manager">Executive Manager</SelectItem>
-                        <SelectItem value="Managing Director">Managing Director</SelectItem>
-                        <SelectItem value="Driver">Driver (Run-sheet only)</SelectItem>
-                        <SelectItem value="Operator">Operator (Timesheet only)</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+            <FormSection step={2} title="Role & Assignment" description="The role sets what the user can see; the branch is where they work.">
+              <FormField control={form.control} name="role" render={({ field, fieldState }) => (
+                <LayoutField label="Role (§7)" htmlFor="uf-role" required error={fieldState.error?.message}>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <SelectTrigger id="uf-role" className={invalid(fieldState.error)}><SelectValue placeholder="Select role" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="Security">Security (Gate only)</SelectItem>
+                      <SelectItem value="Site Supervisor">Site Supervisor</SelectItem>
+                      <SelectItem value="Field Technician">Field Technician</SelectItem>
+                      <SelectItem value="PHI/PDI Checker">PHI/PDI Checker</SelectItem>
+                      <SelectItem value="Workshop Coordinator">Workshop Coordinator</SelectItem>
+                      <SelectItem value="Workshop Manager">Workshop Manager</SelectItem>
+                      <SelectItem value="Procurement">Procurement (Parts only)</SelectItem>
+                      <SelectItem value="Ops Executive">Ops Executive / Hire Desk</SelectItem>
+                      <SelectItem value="Operations Manager">Operations Manager</SelectItem>
+                      <SelectItem value="Sales Executive">Sales Executive</SelectItem>
+                      <SelectItem value="Sales Manager">Sales Manager</SelectItem>
+                      <SelectItem value="Finance">Finance / Credit Control</SelectItem>
+                      <SelectItem value="Executive Manager">Executive Manager</SelectItem>
+                      <SelectItem value="Managing Director">Managing Director</SelectItem>
+                      <SelectItem value="Driver">Driver (Run-sheet only)</SelectItem>
+                      <SelectItem value="Operator">Operator (Timesheet only)</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </LayoutField>
+              )} />
 
-                <FormField control={form.control} name="branchId" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Branch</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue placeholder="Select branch" /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        {branches?.map(b => (
-                          <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
-            </Card>
+              <FormField control={form.control} name="branchId" render={({ field, fieldState }) => (
+                <LayoutField label="Branch" htmlFor="uf-branchId" required error={fieldState.error?.message}>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <SelectTrigger id="uf-branchId" className={invalid(fieldState.error)}><SelectValue placeholder="Select branch" /></SelectTrigger>
+                    <SelectContent>
+                      {branches?.map(b => (
+                        <SelectItem key={b.id} value={b.id}>{b.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </LayoutField>
+              )} />
+            </FormSection>
 
-            {/* Permissions */}
-            <Card className="p-4 bg-muted/30">
-              <h3 className="text-sm font-semibold mb-3">Permissions</h3>
+            <FormSection
+              step={3} title="Permissions" columns={1}
+              description="Optional. Extra actions on top of what the role already allows."
+              aside={<span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Optional</span>}
+            >
               <FormField
                 control={form.control}
                 name="permissions"
                 render={() => (
                   <FormItem>
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       {PERMISSIONS.map((permission) => (
                         <FormField
                           key={permission.id}
@@ -254,7 +236,7 @@ export function UserFormDialog({ open, onClose, user }: UserFormDialogProps) {
                   </FormItem>
                 )}
               />
-            </Card>
+            </FormSection>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

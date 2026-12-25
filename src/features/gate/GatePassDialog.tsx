@@ -2,15 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ApiErrorNotice, describeApiError } from '@/components/common/ApiStatus';
+import { FormField, FormSection } from '@/components/common/FormLayout';
 import {
   attachEvidencePhoto, useCan, useCreateGatePass, useMachineBookings, useResolveQr, useSubmission,
 } from '@/hooks/api/useGateApi';
 import { useFleetMachines } from '@/hooks/useApiResources';
 import { toastError, toastSuccess, toastWarning } from '@/lib/toast-helper';
+import { useFormShortcuts } from '@/lib/useFormShortcuts';
 import type { BookingDto } from '@/services/api/bookings';
 import type { GateDirection, GatePassCreateDto, GatePassDto, GatePurpose, ResolveQrDto } from '@/services/api/gate';
 import { PURPOSE_LABEL } from '@/services/api/gateMappers';
@@ -212,12 +213,21 @@ export function GatePassDialog({ open, onClose, onOpenPass }: GatePassDialogProp
     onClose();
   };
 
+  const canCreate = bodyReady && canWrite && !createPass.isPending;
+  const submitPass = () => { void onSubmit().catch((e) => toastError(e instanceof Error ? e.message : 'Failed to create the gate pass')); };
+  // Ctrl/Cmd+Enter creates the pass once it is ready; reloading with a started form asks first.
+  useFormShortcuts({
+    open,
+    dirty: !!(purpose || driverName.trim() || truckPlate.trim() || notes.trim() || photo),
+    onSubmit: () => { if (canCreate) submitPass(); },
+  });
+
   const scannerActive = open && mode === 'scan' && !scan && !scanError && !cameraError && !resolveQr.isPending;
   const machines = machinesQuery.data ?? [];
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Gate Entry (REF-06)</DialogTitle>
           <DialogDescription>
@@ -232,183 +242,191 @@ export function GatePassDialog({ open, onClose, onOpenPass }: GatePassDialogProp
         )}
 
         <div className="space-y-4">
-          <div className="flex gap-2">
-            <Button type="button" size="sm" variant={mode === 'scan' ? 'default' : 'outline'} aria-pressed={mode === 'scan'} onClick={() => switchMode('scan')}>
-              Scan QR
-            </Button>
-            <Button type="button" size="sm" variant={mode === 'manual' ? 'default' : 'outline'} aria-pressed={mode === 'manual'} onClick={() => switchMode('manual')} disabled={!canWrite}>
-              Enter fleet number manually
-            </Button>
-          </div>
+          <FormSection step={1} title="Identify the machine" description="Scan the fleet QR on the machine, or pick the fleet number if the QR cannot be read." columns={1}>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" className="max-sm:h-11 max-sm:flex-1" variant={mode === 'scan' ? 'default' : 'outline'} aria-pressed={mode === 'scan'} onClick={() => switchMode('scan')}>
+                Scan QR
+              </Button>
+              <Button type="button" size="sm" className="max-sm:h-11 max-sm:flex-1" variant={mode === 'manual' ? 'default' : 'outline'} aria-pressed={mode === 'manual'} onClick={() => switchMode('manual')} disabled={!canWrite}>
+                Enter fleet number manually
+              </Button>
+            </div>
 
-          {mode === 'scan' ? (
-            <div className="space-y-2">
-              <Label>Fleet QR*</Label>
-              {scannerActive && (
-                <QrScanner key={scanKey} active={scannerActive} onDecode={(t) => { void handleDecode(t); }} onError={(code) => setCameraError(code)} />
-              )}
-              {resolveQr.isPending && <p className="text-sm text-muted-foreground" role="status">Checking the QR code...</p>}
-              {cameraError && (
-                <div role="alert" className="rounded-md border border-destructive/40 p-2 text-sm text-destructive">
-                  {CAMERA_MESSAGES[cameraError]}
-                </div>
-              )}
-              {scanError != null && qrInvalid && (
-                <div role="alert" data-testid="qr-invalid" className="space-y-2 rounded-md border border-destructive/40 p-2 text-sm text-destructive">
-                  <p className="font-medium">{QR_INVALID_MESSAGE}</p>
-                  <p className="text-xs">{describeApiError(scanError).message}</p>
-                  <p className="text-xs">Code: QR_INVALID</p>
-                  <div className="flex gap-2">
-                    <Button type="button" size="sm" variant="outline" onClick={scanAgain}>Scan again</Button>
-                    {canWrite && <Button type="button" size="sm" variant="outline" onClick={() => switchMode('manual')}>Use manual entry</Button>}
-                  </div>
-                </div>
-              )}
-              {scanError != null && !qrInvalid && (
+            {mode === 'scan' ? (
+              <FormField label="Fleet QR" required>
                 <div className="space-y-2">
-                  <ApiErrorNotice error={scanError} />
-                  <Button type="button" size="sm" variant="outline" onClick={scanAgain}>Scan again</Button>
-                </div>
-              )}
-              {scan && scanResultIsPass && (
-                <div className="space-y-2 rounded-md border p-2 text-sm" data-testid="scan-result">
-                  <p>This is the QR of gate pass <strong>{scan.result.pass?.reference}</strong> ({scan.result.pass?.status}). No new pass is created.</p>
-                  <div className="flex gap-2">
-                    {scan.result.pass && onOpenPass && (
-                      <Button type="button" size="sm" onClick={() => { onOpenPass(scan.result.pass!.id); onClose(); }}>Open pass</Button>
-                    )}
-                    <Button type="button" size="sm" variant="outline" onClick={scanAgain}>Scan again</Button>
-                  </div>
-                </div>
-              )}
-              {scan && !scanResultIsPass && (
-                <div className="space-y-2 rounded-md border p-2 text-sm" data-testid="scan-result">
-                  <p><span className="text-muted-foreground">Fleet No: </span><strong>{scan.result.machine.fleetNo}</strong></p>
-                  <p><span className="text-muted-foreground">Asset No: </span>{scan.result.machine.assetNo}</p>
-                  <p><span className="text-muted-foreground">Status: </span>{scan.result.machine.operationalStatus} · {scan.result.machine.readinessStatus}</p>
-                  <p><span className="text-muted-foreground">Location: </span>{scan.result.machine.currentLocation || '—'}</p>
-                  {scan.result.openPasses.length > 0 && (
-                    <p role="status" className="rounded-md border border-amber-400 bg-amber-50 p-2 text-amber-800">
-                      This machine already has an open pass: {scan.result.openPasses.map((p) => `${p.reference} (${p.status})`).join(', ')}.
-                    </p>
+                  {scannerActive && (
+                    <QrScanner key={scanKey} active={scannerActive} onDecode={(t) => { void handleDecode(t); }} onError={(code) => setCameraError(code)} />
                   )}
-                  {scan.result.manualSelectionRequired ? (
-                    <p role="status" className="rounded-md border border-amber-400 bg-amber-50 p-2 text-amber-800">
-                      No single return booking was found for this machine. Choose the booking yourself below.
-                    </p>
-                  ) : candidate ? (
-                    <p className="text-xs text-muted-foreground">Return candidate: {candidate.reference}{candidateNote ? ` · collection note ${candidateNote.number}` : ''}</p>
-                  ) : null}
-                  <Button type="button" size="sm" variant="outline" onClick={scanAgain}>Scan again</Button>
-                </div>
-              )}
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <Label>Fleet Number*</Label>
-              <Select value={manualMachineId} onValueChange={(v) => { setManualMachineId(v); setBookingId(''); }}>
-                <SelectTrigger aria-label="Fleet number"><SelectValue placeholder="Select fleet number" /></SelectTrigger>
-                <SelectContent>
-                  {machines.length > 0 ? machines.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>{m.fleetNo ?? m.assetNumber} — {m.make} {m.model}</SelectItem>
-                  )) : (
-                    <SelectItem value="__none__" disabled>{machinesQuery.isLoading ? 'Loading machines...' : 'No machines available'}</SelectItem>
+                  {resolveQr.isPending && <p className="text-sm text-muted-foreground" role="status">Checking the QR code...</p>}
+                  {cameraError && (
+                    <div role="alert" className="rounded-md border border-destructive/40 p-2 text-sm text-destructive">
+                      {CAMERA_MESSAGES[cameraError]}
+                    </div>
                   )}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">Manual entry is recorded as a Manual capture, not a QR scan.</p>
-            </div>
-          )}
-
-          {machineId && !scanResultIsPass && (
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <Label>Movement purpose*</Label>
-                <Select value={purpose} onValueChange={changePurpose}>
-                  <SelectTrigger aria-label="Movement purpose"><SelectValue placeholder="Choose the purpose" /></SelectTrigger>
+                  {scanError != null && qrInvalid && (
+                    <div role="alert" data-testid="qr-invalid" className="space-y-2 rounded-md border border-destructive/40 p-2 text-sm text-destructive">
+                      <p className="font-medium">{QR_INVALID_MESSAGE}</p>
+                      <p className="text-xs">{describeApiError(scanError).message}</p>
+                      <p className="text-xs">Code: QR_INVALID</p>
+                      <div className="flex gap-2">
+                        <Button type="button" size="sm" variant="outline" className="max-sm:h-11" onClick={scanAgain}>Scan again</Button>
+                        {canWrite && <Button type="button" size="sm" variant="outline" className="max-sm:h-11" onClick={() => switchMode('manual')}>Use manual entry</Button>}
+                      </div>
+                    </div>
+                  )}
+                  {scanError != null && !qrInvalid && (
+                    <div className="space-y-2">
+                      <ApiErrorNotice error={scanError} />
+                      <Button type="button" size="sm" variant="outline" className="max-sm:h-11" onClick={scanAgain}>Scan again</Button>
+                    </div>
+                  )}
+                  {scan && scanResultIsPass && (
+                    <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm" data-testid="scan-result">
+                      <p>This is the QR of gate pass <strong>{scan.result.pass?.reference}</strong> ({scan.result.pass?.status}). No new pass is created.</p>
+                      <div className="flex gap-2">
+                        {scan.result.pass && onOpenPass && (
+                          <Button type="button" size="sm" className="max-sm:h-11" onClick={() => { onOpenPass(scan.result.pass!.id); onClose(); }}>Open pass</Button>
+                        )}
+                        <Button type="button" size="sm" variant="outline" className="max-sm:h-11" onClick={scanAgain}>Scan again</Button>
+                      </div>
+                    </div>
+                  )}
+                  {scan && !scanResultIsPass && (
+                    <div className="space-y-2 rounded-lg border bg-muted/30 p-3 text-sm" data-testid="scan-result">
+                      <p><span className="text-muted-foreground">Fleet No: </span><strong>{scan.result.machine.fleetNo}</strong></p>
+                      <p><span className="text-muted-foreground">Asset No: </span>{scan.result.machine.assetNo}</p>
+                      <p><span className="text-muted-foreground">Status: </span>{scan.result.machine.operationalStatus} · {scan.result.machine.readinessStatus}</p>
+                      <p><span className="text-muted-foreground">Location: </span>{scan.result.machine.currentLocation || '—'}</p>
+                      {scan.result.openPasses.length > 0 && (
+                        <p role="status" className="rounded-md border border-amber-400 bg-amber-50 dark:bg-amber-950/40 p-2 text-amber-800 dark:text-amber-300">
+                          This machine already has an open pass: {scan.result.openPasses.map((p) => `${p.reference} (${p.status})`).join(', ')}.
+                        </p>
+                      )}
+                      {scan.result.manualSelectionRequired ? (
+                        <p role="status" className="rounded-md border border-amber-400 bg-amber-50 dark:bg-amber-950/40 p-2 text-amber-800 dark:text-amber-300">
+                          No single return booking was found for this machine. Choose the booking yourself below.
+                        </p>
+                      ) : candidate ? (
+                        <p className="text-xs text-muted-foreground">Return candidate: {candidate.reference}{candidateNote ? ` · collection note ${candidateNote.number}` : ''}</p>
+                      ) : null}
+                      <Button type="button" size="sm" variant="outline" className="max-sm:h-11" onClick={scanAgain}>Scan again</Button>
+                    </div>
+                  )}
+                </div>
+              </FormField>
+            ) : (
+              <FormField label="Fleet Number" required hint="Manual entry is recorded as a Manual capture, not a QR scan.">
+                <Select value={manualMachineId} onValueChange={(v) => { setManualMachineId(v); setBookingId(''); }}>
+                  <SelectTrigger className="max-sm:h-11" aria-label="Fleet number"><SelectValue placeholder="Select fleet number" /></SelectTrigger>
                   <SelectContent>
-                    {PURPOSES.map((p) => <SelectItem key={p} value={p}>{PURPOSE_LABEL[p]}</SelectItem>)}
+                    {machines.length > 0 ? machines.map((m) => (
+                      <SelectItem key={m.id} value={m.id}>{m.fleetNo ?? m.assetNumber} — {m.make} {m.model}</SelectItem>
+                    )) : (
+                      <SelectItem value="__none__" disabled>{machinesQuery.isLoading ? 'Loading machines...' : 'No machines available'}</SelectItem>
+                    )}
                   </SelectContent>
                 </Select>
-              </div>
+              </FormField>
+            )}
+          </FormSection>
 
-              {purpose === 'TRANSFER' && (
-                <div className="space-y-1">
-                  <Label>Direction*</Label>
-                  <Select value={transferDirection} onValueChange={(v) => setTransferDirection(v as GateDirection)}>
-                    <SelectTrigger aria-label="Direction"><SelectValue placeholder="IN or OUT" /></SelectTrigger>
+          {machineId && !scanResultIsPass && (
+            <>
+              <FormSection step={2} title="Movement" description="Why the machine passes the gate. Hires go OUT, returns come IN; a transfer can go either way." columns={1}>
+                <FormField label="Movement purpose" required>
+                  <Select value={purpose} onValueChange={changePurpose}>
+                    <SelectTrigger className="max-sm:h-11" aria-label="Movement purpose"><SelectValue placeholder="Choose the purpose" /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="IN">IN — machine arriving</SelectItem>
-                      <SelectItem value="OUT">OUT — machine departing</SelectItem>
+                      {PURPOSES.map((p) => <SelectItem key={p} value={p}>{PURPOSE_LABEL[p]}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                </div>
-              )}
-              {purpose && purpose !== 'TRANSFER' && (
-                <p className="text-xs text-muted-foreground">Direction: <strong>{direction}</strong></p>
-              )}
+                </FormField>
 
-              {customerMovement && (
-                <div className="space-y-1">
-                  <Label>Booking*</Label>
-                  <Select value={bookingId} onValueChange={setBookingId}>
-                    <SelectTrigger aria-label="Booking"><SelectValue placeholder={bookingsQuery.isLoading ? 'Loading bookings...' : 'Select the exact booking'} /></SelectTrigger>
-                    <SelectContent>
-                      {bookings.length > 0 ? bookings.map((b) => (
-                        <SelectItem key={b.id} value={b.id}>{b.reference} — {b.customerName} ({b.startDate} to {b.endDate})</SelectItem>
-                      )) : (
-                        <SelectItem value="__none__" disabled>No matching booking for this machine</SelectItem>
-                      )}
-                    </SelectContent>
-                  </Select>
-                  {bookingsQuery.isError && <ApiErrorNotice error={bookingsQuery.error} onRetry={() => void bookingsQuery.refetch()} />}
-                </div>
-              )}
+                {purpose === 'TRANSFER' && (
+                  <FormField label="Direction" required>
+                    <Select value={transferDirection} onValueChange={(v) => setTransferDirection(v as GateDirection)}>
+                      <SelectTrigger className="max-sm:h-11" aria-label="Direction"><SelectValue placeholder="IN or OUT" /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="IN">IN — machine arriving</SelectItem>
+                        <SelectItem value="OUT">OUT — machine departing</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                )}
+                {purpose && purpose !== 'TRANSFER' && (
+                  <p className="text-xs text-muted-foreground">Direction: <strong>{direction}</strong></p>
+                )}
 
-              <div className="space-y-1">
-                <Label htmlFor="gate-driver">Driver*</Label>
-                <DriverSelect id="gate-driver" value={driverName} onChange={setDriverName} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="gate-plate">Truck Plate</Label>
-                <VehicleSelect id="gate-plate" value={truckPlate} onChange={setTruckPlate} />
-              </div>
-              {direction === 'IN' && (
-                <div className="space-y-1">
-                  <Label>Arriving From*</Label>
-                  <Select value={arrivingFrom} onValueChange={setArrivingFrom}>
-                    <SelectTrigger aria-label="Arriving from"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {ARRIVING_FROM.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-              <div className="space-y-1">
-                <Label htmlFor="gate-destination">{direction === 'OUT' ? 'Destination*' : 'Destination / yard*'}</Label>
-                <Input id="gate-destination" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={direction === 'OUT' ? 'Customer site' : 'Yard'} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="gate-photo">Photo of Truck / Load</Label>
-                <Input id="gate-photo" type="file" accept="image/png,image/jpeg" capture="environment" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="gate-notes">Notes</Label>
-                <Textarea id="gate-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} />
-              </div>
-            </div>
+                {customerMovement && (
+                  <FormField label="Booking" required>
+                    <Select value={bookingId} onValueChange={setBookingId}>
+                      <SelectTrigger className="max-sm:h-11" aria-label="Booking"><SelectValue placeholder={bookingsQuery.isLoading ? 'Loading bookings...' : 'Select the exact booking'} /></SelectTrigger>
+                      <SelectContent>
+                        {bookings.length > 0 ? bookings.map((b) => (
+                          <SelectItem key={b.id} value={b.id}>{b.reference} — {b.customerName} ({b.startDate} to {b.endDate})</SelectItem>
+                        )) : (
+                          <SelectItem value="__none__" disabled>No matching booking for this machine</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                    {bookingsQuery.isError && <ApiErrorNotice error={bookingsQuery.error} onRetry={() => void bookingsQuery.refetch()} />}
+                  </FormField>
+                )}
+              </FormSection>
+
+              <FormSection step={3} title="Truck and site" description="Who drives, which truck carries the machine, and where it goes." columns={2}>
+                <FormField label="Driver" htmlFor="gate-driver" required>
+                  <DriverSelect id="gate-driver" value={driverName} onChange={setDriverName} />
+                </FormField>
+                <FormField label="Truck Plate" htmlFor="gate-plate">
+                  <VehicleSelect id="gate-plate" value={truckPlate} onChange={setTruckPlate} />
+                </FormField>
+                {direction === 'IN' && (
+                  <FormField label="Arriving From" required>
+                    <Select value={arrivingFrom} onValueChange={setArrivingFrom}>
+                      <SelectTrigger className="max-sm:h-11" aria-label="Arriving from"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {ARRIVING_FROM.map((a) => <SelectItem key={a} value={a}>{a}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </FormField>
+                )}
+                <FormField label={direction === 'OUT' ? 'Destination' : 'Destination / yard'} htmlFor="gate-destination" required>
+                  <Input id="gate-destination" className="max-sm:h-11" value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={direction === 'OUT' ? 'Customer site' : 'Yard'} />
+                </FormField>
+              </FormSection>
+
+              <FormSection
+                step={4} title="Photo and notes" description="A photo of the truck and load, and anything the gate team should know." columns={1}
+                aside={<span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Optional</span>}
+              >
+                <FormField label="Photo of Truck / Load" htmlFor="gate-photo" hint="PNG or JPEG. It is attached after the pass is created.">
+                  <div className="flex flex-wrap items-center gap-3 rounded-lg border border-dashed border-input bg-muted/30 px-3 py-2.5 max-sm:py-3">
+                    <input
+                      id="gate-photo" type="file" accept="image/png,image/jpeg" capture="environment"
+                      className="block min-w-0 flex-1 text-sm file:mr-3 max-sm:file:min-h-11 max-sm:file:px-4 file:cursor-pointer file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-primary/15"
+                      onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+                    />
+                  </div>
+                </FormField>
+                <FormField label="Notes" htmlFor="gate-notes">
+                  <Textarea id="gate-notes" value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="e.g. Minor scratch on the boom, load strapped twice" />
+                </FormField>
+              </FormSection>
+            </>
           )}
 
           {submitError != null && <ApiErrorNotice error={submitError} />}
         </div>
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="outline" className="max-sm:h-11 max-sm:w-full" onClick={onClose}>Cancel</Button>
           <Button
             type="button"
-            disabled={createPass.isPending || !bodyReady || !canWrite}
-            className="w-full"
-            onClick={() => { void onSubmit().catch((e) => toastError(e instanceof Error ? e.message : 'Failed to create the gate pass')); }}
+            disabled={!canCreate}
+            className="w-full max-sm:h-11"
+            onClick={submitPass}
           >
             {createPass.isPending ? 'Creating...' : 'Create Gate Pass'}
           </Button>

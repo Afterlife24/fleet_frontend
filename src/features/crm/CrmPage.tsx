@@ -1,8 +1,9 @@
-import { useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useOpenOnParam } from '@/lib/useOpenOnParam';
 import { PageHeader } from '@/components/common/PageHeader';
 import { KPICard } from '@/components/common/KPICard';
-import { DataTable, type Column } from '@/components/tables/DataTable';
+import { DataTable, type Column, type QuickFilter } from '@/components/tables/DataTable';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuthStore, JA_ORG_ID } from '@/store/authStore';
@@ -76,6 +77,19 @@ function CrmScreen() {
   const [lostTarget, setLostTarget] = useState<Quotation | null>(null);
   const [reopenTarget, setReopenTarget] = useState<Quotation | null>(null);
   const [newOpen, setNewOpen] = useState(false);
+
+  // "+ New" and the command palette open the form with ?new=1, and a quotation with ?id=<quotationId>.
+  useOpenOnParam(() => setNewOpen(true));
+  const [searchParams, setSearchParams] = useSearchParams();
+  const idParam = searchParams.get('id');
+  useEffect(() => {
+    if (!idParam) return;
+    setDetailId(idParam);
+    const next = new URLSearchParams(searchParams);
+    next.delete('id');
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [idParam]);
 
   const detail = quotations.find((q) => q.id === detailId) ?? null;
   const history = useQuotationHistory(detailId);
@@ -158,19 +172,19 @@ function CrmScreen() {
           onDropPhase={dropPhase}
         />
       )}
-      {!crm.isLoading && !crm.isError && tab === 'list' && <ListView quotations={quotations} onOpen={(q) => setDetailId(q.id)} />}
+      {!crm.isLoading && !crm.isError && tab === 'list' && <ListView quotations={quotations} activeId={detailId} onOpen={(q) => setDetailId(q.id)} />}
       {!crm.isLoading && !crm.isError && tab === 'lost' && (
-        <LostView quotations={quotations} onOpen={(q) => setDetailId(q.id)} onReopen={setReopenTarget} />
+        <LostView quotations={quotations} activeId={detailId} onOpen={(q) => setDetailId(q.id)} onReopen={setReopenTarget} />
       )}
       {!crm.isLoading && !crm.isError && tab === 'won' && (
         <WonView
-          quotations={quotations} invoiceActive={invoiceActive}
+          quotations={quotations} invoiceActive={invoiceActive} activeId={detailId}
           onOpen={(q) => setDetailId(q.id)} onInvoice={proceedToInvoice}
         />
       )}
 
       <QuotationDetail
-        q={detail} onClose={() => setDetailId(null)}
+        q={detail} onClose={() => setDetailId(null)} showJourney
         history={history.data} historyLoading={history.isLoading}
         statusEditor={detail ? {
           // A successful status change closes the panel; on an error it stays open with the message.
@@ -245,7 +259,19 @@ const baseColumns: Column<Quotation>[] = [
   { key: 'salesRep', header: 'Salesperson' },
   { key: 'amount', header: 'Expected Revenue', sortable: true, sortAccessor: (r) => r.amount, render: (r) => <span className="tabular-nums">{formatCurrency(r.amount, r.currency)}</span> },
 ];
-function ListView({ quotations, onOpen }: { quotations: Quotation[]; onOpen: (q: Quotation) => void }) {
+/** Days from today (local date) to an ISO date; negative when it is in the past. */
+function daysUntil(iso: string): number {
+  const today = new Date();
+  const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
+  return Math.round((Date.parse(iso.slice(0, 10)) - start) / 86_400_000);
+}
+const OPEN_PHASES: QuotationPhase[] = ['Awaiting', 'Tender'];
+const listQuickFilters: QuickFilter<Quotation>[] = [
+  { label: 'Expiring in 7 days', test: (r) => OPEN_PHASES.includes(r.phase) && !!r.validUntil && daysUntil(r.validUntil) >= 0 && daysUntil(r.validUntil) <= 7 },
+  { label: 'High priority', test: (r) => (r.priority ?? 0) >= 3 },
+  { label: 'Missing POC', test: (r) => !r.contactName || !r.contactPhone || !r.email },
+];
+function ListView({ quotations, onOpen, activeId }: { quotations: Quotation[]; onOpen: (q: Quotation) => void; activeId: string | null }) {
   const [phase, setPhase] = useState<QuotationPhase | 'All'>('All');
   const [text, setText] = useState('');
   const rows = filterList(quotations, phase, text);
@@ -258,14 +284,17 @@ function ListView({ quotations, onOpen }: { quotations: Quotation[]; onOpen: (q:
       <div className="flex flex-wrap gap-2">
         <Input className="max-w-xs" placeholder="Search quotations" value={text} onChange={(e) => setText(e.target.value)} />
         <select
-          className="rounded-md border border-input bg-background px-3 text-sm"
+          className="rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 px-3 text-sm"
           value={phase} onChange={(e) => setPhase(e.target.value as QuotationPhase | 'All')}
         >
           <option value="All">All stages</option>
           {PHASES.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       </div>
-      <DataTable columns={cols} data={rows} onRowClick={onOpen} rowKey={(r) => r.id} emptyMessage="No quotations match." />
+      <DataTable
+        columns={cols} data={rows} onRowClick={onOpen} rowKey={(r) => r.id} activeRowKey={activeId}
+        quickFilters={listQuickFilters} emptyMessage="No quotations match."
+      />
     </div>
   );
 }
@@ -273,8 +302,8 @@ function ListView({ quotations, onOpen }: { quotations: Quotation[]; onOpen: (q:
 // ── Lost tab ────────────────────────────────────────────────────────────────
 
 function LostView({
-  quotations, onOpen, onReopen,
-}: { quotations: Quotation[]; onOpen: (q: Quotation) => void; onReopen: (q: Quotation) => void }) {
+  quotations, onOpen, onReopen, activeId,
+}: { quotations: Quotation[]; onOpen: (q: Quotation) => void; onReopen: (q: Quotation) => void; activeId: string | null }) {
   const [text, setText] = useState('');
   const rows = searchLost(quotations, text);
   const noneLost = byPhase(quotations, 'Lost').length === 0;
@@ -296,7 +325,7 @@ function LostView({
     <div className="space-y-3">
       <Input className="max-w-xs" placeholder="Search lost quotations" value={text} onChange={(e) => setText(e.target.value)} />
       <DataTable
-        columns={cols} data={rows} onRowClick={onOpen} rowKey={(r) => r.id}
+        columns={cols} data={rows} onRowClick={onOpen} rowKey={(r) => r.id} activeRowKey={activeId}
         emptyMessage={noneLost ? 'No lost quotations yet.' : 'No lost quotations match your search.'}
       />
     </div>
@@ -306,8 +335,8 @@ function LostView({
 // ── Won view ────────────────────────────────────────────────────────────────
 
 function WonView({
-  quotations, invoiceActive, onOpen, onInvoice,
-}: { quotations: Quotation[]; invoiceActive: boolean; onOpen: (q: Quotation) => void; onInvoice: (q: Quotation) => void }) {
+  quotations, invoiceActive, onOpen, onInvoice, activeId,
+}: { quotations: Quotation[]; invoiceActive: boolean; onOpen: (q: Quotation) => void; onInvoice: (q: Quotation) => void; activeId: string | null }) {
   const rows = byPhase(quotations, 'Won');
   const cols: Column<Quotation>[] = [
     ...baseColumns,
@@ -328,7 +357,7 @@ function WonView({
   return (
     <div className="space-y-3">
       {!invoiceActive && <p className="text-sm text-muted-foreground">The Invoice app must be activated to proceed to invoicing.</p>}
-      <DataTable columns={cols} data={rows} onRowClick={onOpen} rowKey={(r) => r.id} emptyMessage="No won quotations yet." />
+      <DataTable columns={cols} data={rows} onRowClick={onOpen} rowKey={(r) => r.id} activeRowKey={activeId} emptyMessage="No won quotations yet." />
     </div>
   );
 }

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { confirmAction } from '@/lib/confirm';
 import { useLocation } from 'react-router-dom';
 import { PageHeader } from '@/components/common/PageHeader';
-import { DataTable, type Column } from '@/components/tables/DataTable';
+import { DataTable, type Column, type QuickFilter } from '@/components/tables/DataTable';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/common/EmptyState';
@@ -24,7 +25,7 @@ const to2 = (n: number) => (Number.isFinite(n) ? n : 0).toFixed(2);
 
 const cell = 'border border-gray-200 px-3 py-1.5';
 const lab = `${cell} text-gray-600 w-40`;
-const inp = 'rounded border border-gray-300 bg-white px-2 py-1 text-xs';
+const inp = 'rounded border border-input bg-background px-2 py-1 text-xs';
 const h2 = 'mb-2 text-sm font-bold uppercase text-blue-900';
 
 const text = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v));
@@ -96,6 +97,19 @@ function viewFromPrefill(p: InvoicePrefillDto, orgId: string): TaxInvoice {
   };
 }
 
+/** Today as YYYY-MM-DD in local time, to compare with due dates. */
+const todayIso = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+/** One-click filters above the invoice list. Overdue also catches sent invoices past their due date. */
+const INVOICE_QUICK_FILTERS: QuickFilter<InvoiceDto>[] = [
+  { label: 'Draft', test: (i) => i.status === 'Draft' },
+  { label: 'Sent', test: (i) => i.status === 'Sent' },
+  { label: 'Overdue', test: (i) => i.status === 'Overdue' || (i.status === 'Sent' && !!i.dueDate && i.dueDate < todayIso()) },
+  { label: 'Paid', test: (i) => i.status === 'Paid' },
+];
+
 function InvoiceScreen() {
   const invoices = useInvoices();
   const crm = useCrmData();
@@ -135,8 +149,11 @@ function InvoiceScreen() {
     return m;
   }, [data]);
 
-  const issue = (r: InvoiceDto) => {
-    if (!window.confirm(`Issue invoice ${r.invoiceNo}? An issued invoice cannot be edited or cancelled.`)) return;
+  const issue = async (r: InvoiceDto) => {
+    if (!(await confirmAction({
+      title: `Issue invoice ${r.invoiceNo}?`, tone: 'danger', confirmLabel: 'Issue invoice',
+      description: 'An issued invoice cannot be edited or cancelled.',
+    }))) return;
     setListError(null);
     issueM.mutate({ id: r.id, rowVersion: r.rowVersion }, {
       onSuccess: () => toastSuccess('Invoice issued'),
@@ -191,7 +208,7 @@ function InvoiceScreen() {
               onClick={(e) => { e.stopPropagation(); setEditing(r); setView('form'); }}>{isDraft ? 'Edit' : 'View'}</Button>
             {isDraft && (
               <Button size="sm" variant="outline" className="h-7 px-2 text-xs" disabled={issueM.isPending}
-                onClick={(e) => { e.stopPropagation(); issue(r); }}>Issue</Button>
+                onClick={(e) => { e.stopPropagation(); void issue(r); }}>Issue</Button>
             )}
             {isDraft && isLatest && (
               <Button size="sm" variant="outline" className="h-7 px-2 text-xs"
@@ -235,6 +252,7 @@ function InvoiceScreen() {
           initialSort={{ key: 'invoiceNo', direction: 'desc' }}
           onRowClick={(r) => { setEditing(r); setView('form'); }}
           rowKey={(r) => r.id}
+          quickFilters={INVOICE_QUICK_FILTERS}
           pageSize={10}
           emptyMessage="No invoices yet. Click 'New Invoice' to create one."
         />
@@ -410,19 +428,19 @@ function InvoiceForm({ editing, initialQuotationId, quotations, agreements, onBa
       {error != null && <ApiErrorNotice className="mx-auto max-w-4xl print:hidden" error={error} onReload={() => void reload()} reloading={reloading} />}
 
       {isNew && (
-        <div className="mx-auto max-w-4xl space-y-3 rounded-md border border-blue-200 bg-blue-50/50 p-4 text-sm print:hidden">
-          <h2 className="text-sm font-bold uppercase text-blue-900">Create from Won quotation</h2>
+        <div className="mx-auto max-w-4xl space-y-3 rounded-md border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-800 dark:bg-blue-950/40 text-sm print:hidden">
+          <h2 className="text-sm font-bold uppercase text-blue-900 dark:text-blue-300">Create from Won quotation</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1">
-              <span className="text-xs text-gray-600">Won quotation</span>
-              <select className="w-full rounded border border-gray-300 bg-white px-2 py-1.5 text-sm" aria-label="Won quotation"
+              <span className="text-xs text-muted-foreground">Won quotation</span>
+              <select className="w-full rounded border border-input bg-background px-2 py-1.5 text-sm" aria-label="Won quotation"
                 value={quotationId} onChange={(e) => setQuotationId(e.target.value)}>
                 <option value="">— Choose a Won quotation —</option>
                 {quotations.map((q) => <option key={q.id} value={q.id}>{q.number} — {q.customerName}</option>)}
               </select>
             </label>
             <fieldset className="space-y-1">
-              <legend className="text-xs text-gray-600">Invoice type</legend>
+              <legend className="text-xs text-muted-foreground">Invoice type</legend>
               <div className="flex gap-4 pt-1.5">
                 {(['Continuous Hire', 'Off-Hire'] as InvoiceTypeValue[]).map((t) => (
                   <label key={t} className="flex items-center gap-1.5">
@@ -437,15 +455,15 @@ function InvoiceForm({ editing, initialQuotationId, quotations, agreements, onBa
           {quotationId && prefill.isFetching && <p className="text-xs text-muted-foreground">Loading the agreement and billing period…</p>}
           {p && (
             <div className="grid gap-3 text-xs sm:grid-cols-4">
-              <div><span className="block text-gray-600">Hire agreement</span><span className="font-medium">{agreementNo}</span></div>
-              <div><span className="block text-gray-600">Hire dates</span><span className="font-medium">{p.hireStartDate} – {p.hireEndDate}</span></div>
-              <div><span className="block text-gray-600">Period start</span><span className="font-medium">{p.periodStart}</span></div>
-              <div><span className="block text-gray-600">Period end</span>
+              <div><span className="block text-muted-foreground">Hire agreement</span><span className="font-medium">{agreementNo}</span></div>
+              <div><span className="block text-muted-foreground">Hire dates</span><span className="font-medium">{p.hireStartDate} – {p.hireEndDate}</span></div>
+              <div><span className="block text-muted-foreground">Period start</span><span className="font-medium">{p.periodStart}</span></div>
+              <div><span className="block text-muted-foreground">Period end</span>
                 {p.invoiceType === 'Continuous Hire' ? (
                   <input type="date" className={inp} aria-label="Period end" value={form.periodEnd}
                     min={p.periodStart} max={p.hireEndDate} onChange={(e) => set('periodEnd', e.target.value)} />
                 ) : (
-                  <span className="font-medium">{p.periodEnd ?? p.hireEndDate} <span className="text-gray-400">(hire end date)</span></span>
+                  <span className="font-medium">{p.periodEnd ?? p.hireEndDate} <span className="text-muted-foreground">(hire end date)</span></span>
                 )}
               </div>
             </div>
@@ -455,8 +473,8 @@ function InvoiceForm({ editing, initialQuotationId, quotations, agreements, onBa
       )}
 
       {(isNew ? !!p : !!current) && (
-        <div className="mx-auto max-w-4xl space-y-3 rounded-md border border-gray-200 bg-white p-4 text-sm print:hidden">
-          <h2 className="text-sm font-bold uppercase text-blue-900">
+        <div className="mx-auto max-w-4xl space-y-3 rounded-md border border-border bg-card p-4 text-sm print:hidden">
+          <h2 className="text-sm font-bold uppercase text-blue-900 dark:text-blue-300">
             {isDraft ? 'Charges' : 'Notes'}
           </h2>
           {!isDraft && (
@@ -473,13 +491,13 @@ function InvoiceForm({ editing, initialQuotationId, quotations, agreements, onBa
                 </p>
               )}
               <div className="grid gap-3 sm:grid-cols-4">
-                <label className="space-y-1"><span className="text-xs text-gray-600">Invoice date</span>
+                <label className="space-y-1"><span className="text-xs text-muted-foreground">Invoice date</span>
                   <input type="date" className={`${inp} w-full`} aria-label="Invoice date" value={form.invoiceDate} onChange={(e) => set('invoiceDate', e.target.value)} /></label>
-                <label className="space-y-1"><span className="text-xs text-gray-600">Equipment quantity</span>
+                <label className="space-y-1"><span className="text-xs text-muted-foreground">Equipment quantity</span>
                   <input type="number" min={0} step="1" className={`${inp} w-full`} aria-label="Equipment quantity" value={form.quantity} onChange={(e) => setEquipment('quantity', e.target.value)} /></label>
-                <label className="space-y-1"><span className="text-xs text-gray-600">Equipment rate</span>
+                <label className="space-y-1"><span className="text-xs text-muted-foreground">Equipment rate</span>
                   <input type="number" min={0} step="0.01" className={`${inp} w-full`} aria-label="Equipment rate" value={form.unitRate} onChange={(e) => setEquipment('unitRate', e.target.value)} /></label>
-                <label className="space-y-1"><span className="text-xs text-gray-600">Period charge (amount)</span>
+                <label className="space-y-1"><span className="text-xs text-muted-foreground">Period charge (amount)</span>
                   <input type="number" min={0} step="0.01" className={`${inp} w-full`} aria-label="Period charge" value={form.amount} onChange={(e) => setEquipment('amount', e.target.value)} /></label>
               </div>
               {fieldErrors['equipment.quantity'] && <p className="text-xs text-rose-600">{fieldErrors['equipment.quantity']}</p>}
@@ -490,7 +508,7 @@ function InvoiceForm({ editing, initialQuotationId, quotations, agreements, onBa
                 </label>
               )}
               <div className="grid gap-3 sm:grid-cols-4">
-                <label className="space-y-1"><span className="text-xs text-gray-600">Transportation charge</span>
+                <label className="space-y-1"><span className="text-xs text-muted-foreground">Transportation charge</span>
                   <input type="number" min={0} step="0.01" className={`${inp} w-full`} aria-label="Transportation charge" value={form.transport}
                     onChange={(e) => setForm((x) => ({ ...x, transport: e.target.value, repeatConfirmed: false }))} /></label>
               </div>
@@ -509,8 +527,8 @@ function InvoiceForm({ editing, initialQuotationId, quotations, agreements, onBa
               )}
             </>
           )}
-          <label className="block space-y-1"><span className="text-xs text-gray-600">Notes</span>
-            <textarea rows={2} className="w-full rounded border border-gray-300 p-2 text-xs" aria-label="Notes" value={form.notes}
+          <label className="block space-y-1"><span className="text-xs text-muted-foreground">Notes</span>
+            <textarea rows={2} className="w-full rounded border border-input bg-background p-2 text-xs" aria-label="Notes" value={form.notes}
               disabled={current?.status === 'Cancelled'} onChange={(e) => set('notes', e.target.value)} /></label>
           {current?.status === 'Cancelled' && current.cancellationReason && (
             <p className="text-xs text-rose-700">Cancelled: {current.cancellationReason}</p>

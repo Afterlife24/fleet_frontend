@@ -3,11 +3,12 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Form, FormControl, FormField, FormItem, FormMessage } from '@/components/ui/form';
+import { FormField as LayoutField, FormSection } from '@/components/common/FormLayout';
+import { invalid } from '@/components/common/formClasses';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Card } from '@/components/ui/card';
 import { useMachines, useTechnicians, useBranches, useCreateJobCard } from '@/hooks/useQueries';
 import { toastSuccess, toastError } from '@/lib/toast-helper';
 import { useAppStore } from '@/store/appStore';
@@ -132,97 +133,80 @@ export function JobCardDialog({ open, onClose }: JobCardDialogProps) {
         <DialogHeader>
           <DialogTitle>Job Card (REF-02)</DialogTitle>
           <DialogDescription>
-            Workshop repair job card — repairs required, spare parts used, and work completion
+            Workshop repair job card — repairs required, spare parts used, and work completion. Fields marked * are required.
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
 
             {/* MACHINE INFORMATION (REF-02 header — 6 fields) */}
-            <Card className="p-4 bg-muted/30">
-              <h3 className="text-sm font-semibold mb-3">Machine Information</h3>
-              <div className="grid grid-cols-3 gap-4">
-                <FormField control={form.control} name="machineId" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Fleet Number*</FormLabel>
-                    <Select onValueChange={(val) => {
-                      field.onChange(val);
-                      const m = machines?.find(m => m.id === val);
-                      if (m) {
-                        form.setValue('model', `${m.make} ${m.model}`);
-                        form.setValue('serialNumber', m.assetNumber);
-                      }
-                    }} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue placeholder="Select fleet number" /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        {machines?.map(m => (
-                          <SelectItem key={m.id} value={m.id}>{m.assetNumber} — {m.make} {m.model}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+            <FormSection step={1} title="Machine Information" description="The machine being repaired. Model and serial fill in from the fleet number." columns={3}>
+              <FormField control={form.control} name="machineId" render={({ field, fieldState }) => (
+                <LayoutField label="Fleet Number" htmlFor="jc-machine" required error={fieldState.error?.message}>
+                  <Select onValueChange={(val) => {
+                    field.onChange(val);
+                    const m = machines?.find(m => m.id === val);
+                    if (m) {
+                      form.setValue('model', `${m.make} ${m.model}`);
+                      form.setValue('serialNumber', m.assetNumber);
+                    }
+                  }} defaultValue={field.value}>
+                    <SelectTrigger id="jc-machine" className={invalid(fieldState.error)}><SelectValue placeholder="Select fleet number" /></SelectTrigger>
+                    <SelectContent>
+                      {machines?.map(m => (
+                        <SelectItem key={m.id} value={m.id}>{m.assetNumber} — {m.make} {m.model}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </LayoutField>
+              )} />
 
-                <FormField control={form.control} name="serialNumber" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Serial Number</FormLabel>
-                    <FormControl><Input placeholder="Manufacturer serial no." {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+              <FormField control={form.control} name="serialNumber" render={({ field, fieldState }) => (
+                <LayoutField label="Serial Number" htmlFor="jc-serial" error={fieldState.error?.message}>
+                  <Input id="jc-serial" placeholder="Manufacturer serial no." {...field} />
+                </LayoutField>
+              )} />
 
-                <FormField control={form.control} name="depot" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Depot*</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl><SelectTrigger><SelectValue placeholder="Select depot" /></SelectTrigger></FormControl>
-                      <SelectContent>
-                        {branches?.map(b => (
-                          <SelectItem key={b.id} value={b.name}>{b.name}</SelectItem>
-                        )) ?? ['DXB', 'AUH', 'TAW', 'OIL', 'FUJ', 'KSA'].map(d => (
-                          <SelectItem key={d} value={d}>{d}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+              <FormField control={form.control} name="depot" render={({ field, fieldState }) => (
+                <LayoutField label="Depot" htmlFor="jc-depot" required error={fieldState.error?.message}>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <SelectTrigger id="jc-depot" className={invalid(fieldState.error)}><SelectValue placeholder="Select depot" /></SelectTrigger>
+                    <SelectContent>
+                      {branches?.map(b => (
+                        <SelectItem key={b.id} value={b.name}>{b.name}</SelectItem>
+                      )) ?? ['DXB', 'AUH', 'TAW', 'OIL', 'FUJ', 'KSA'].map(d => (
+                        <SelectItem key={d} value={d}>{d}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </LayoutField>
+              )} />
 
-                <FormField control={form.control} name="machineHours" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Machine Hours*</FormLabel>
-                    <FormControl><Input type="number" step="0.1" placeholder="Total operating hours" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+              <FormField control={form.control} name="machineHours" render={({ field, fieldState }) => (
+                <LayoutField label="Machine Hours" htmlFor="jc-hours" required error={fieldState.error?.message}>
+                  <Input id="jc-hours" type="number" step="0.1" placeholder="Total operating hours" className={invalid(fieldState.error)} {...field} />
+                </LayoutField>
+              )} />
 
-                <FormField control={form.control} name="model" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Model</FormLabel>
-                    <FormControl><Input placeholder="Auto-filled from fleet number" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
+              <FormField control={form.control} name="model" render={({ field, fieldState }) => (
+                <LayoutField label="Model" htmlFor="jc-model" error={fieldState.error?.message}>
+                  <Input id="jc-model" placeholder="Auto-filled from fleet number" {...field} />
+                </LayoutField>
+              )} />
 
-                <FormField control={form.control} name="date" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Date*</FormLabel>
-                    <FormControl><Input type="date" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
-            </Card>
+              <FormField control={form.control} name="date" render={({ field, fieldState }) => (
+                <LayoutField label="Date" htmlFor="jc-date" required error={fieldState.error?.message}>
+                  <Input id="jc-date" type="date" className={invalid(fieldState.error)} {...field} />
+                </LayoutField>
+              )} />
+            </FormSection>
 
             {/* REPAIRS REQUIRED — up to 20 rows (REF-02) */}
-            <Card className="p-4">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <h3 className="text-sm font-semibold">Repairs Required</h3>
-                  <p className="text-xs text-muted-foreground">No. / Description / Assessed Time / Actual Time / Variance ± — up to 20 entries</p>
-                </div>
+            <FormSection
+              step={2} title="Repairs Required" columns={1}
+              description="No. / Description / Assessed Time / Actual Time / Variance ± — up to 20 entries"
+              aside={
                 <Button
                   type="button"
                   variant="outline"
@@ -232,8 +216,9 @@ export function JobCardDialog({ open, onClose }: JobCardDialogProps) {
                 >
                   <Plus className="h-4 w-4 mr-1" /> Add Row
                 </Button>
-              </div>
-
+              }
+            >
+              <div>
               {/* Column headers */}
               <div className="grid grid-cols-12 gap-2 mb-2 px-1">
                 <span className="col-span-1 text-xs font-medium text-muted-foreground">No.</span>
@@ -273,8 +258,8 @@ export function JobCardDialog({ open, onClose }: JobCardDialogProps) {
                         </FormItem>
                       )} />
                       <div className={`col-span-1 h-8 flex items-center justify-center rounded text-xs font-semibold ${
-                        variance > 0 ? 'bg-rose-50 text-rose-700' :
-                        variance < 0 ? 'bg-emerald-50 text-emerald-700' :
+                        variance > 0 ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300' :
+                        variance < 0 ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300' :
                         'bg-muted text-muted-foreground'
                       }`}>
                         {variance === 0 ? '—' : `${variance > 0 ? '+' : ''}${variance.toFixed(1)}`}
@@ -288,26 +273,29 @@ export function JobCardDialog({ open, onClose }: JobCardDialogProps) {
                 })}
               </div>
               <p className="text-xs text-muted-foreground mt-2">{repairFields.length}/20 rows used</p>
-            </Card>
+              </div>
+            </FormSection>
 
             {/* SPARE PARTS USED — up to 12 rows (REF-02) */}
-            <Card className="p-4">
-              <div className="flex items-center justify-between mb-3">
-                <div>
-                  <h3 className="text-sm font-semibold">Spare Parts Used</h3>
-                  <p className="text-xs text-muted-foreground">No. / Part Number / Description / Quantity — up to 12 entries</p>
+            <FormSection
+              step={3} title="Spare Parts Used" columns={1}
+              description="No. / Part Number / Description / Quantity — up to 12 entries"
+              aside={
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Optional</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={partFields.length >= 12}
+                    onClick={() => appendPart({ no: partFields.length + 1, partNumber: '', description: '', quantity: 1 })}
+                  >
+                    <Plus className="h-4 w-4 mr-1" /> Add Part
+                  </Button>
                 </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={partFields.length >= 12}
-                  onClick={() => appendPart({ no: partFields.length + 1, partNumber: '', description: '', quantity: 1 })}
-                >
-                  <Plus className="h-4 w-4 mr-1" /> Add Part
-                </Button>
-              </div>
-
+              }
+            >
+              <div>
               {partFields.length === 0 && (
                 <p className="text-sm text-muted-foreground text-center py-4">No parts added</p>
               )}
@@ -355,35 +343,27 @@ export function JobCardDialog({ open, onClose }: JobCardDialogProps) {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground mt-2">{partFields.length}/12 rows used</p>
-            </Card>
+              </div>
+            </FormSection>
 
             {/* WORK COMPLETION (REF-02 — 3 fields) */}
-            <Card className="p-4 bg-sky-50 dark:bg-sky-950/20 border-sky-200">
-              <h3 className="text-sm font-semibold text-sky-900 dark:text-sky-100 mb-3">Work Completion</h3>
-              <div className="grid grid-cols-3 gap-4">
-                <FormField control={form.control} name="startDateTime" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Start Date / Time*</FormLabel>
-                    <FormControl><Input type="datetime-local" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="finishDateTime" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Finish Date / Time</FormLabel>
-                    <FormControl><Input type="datetime-local" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-                <FormField control={form.control} name="engineerName" render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Name (Engineer)*</FormLabel>
-                    <FormControl><Input placeholder="Engineer / technician name" {...field} /></FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )} />
-              </div>
-            </Card>
+            <FormSection step={4} title="Work Completion" description="When the work started and finished, and who did it. Finish can be filled in later." columns={3}>
+              <FormField control={form.control} name="startDateTime" render={({ field, fieldState }) => (
+                <LayoutField label="Start Date / Time" htmlFor="jc-start" required error={fieldState.error?.message}>
+                  <Input id="jc-start" type="datetime-local" className={invalid(fieldState.error)} {...field} />
+                </LayoutField>
+              )} />
+              <FormField control={form.control} name="finishDateTime" render={({ field, fieldState }) => (
+                <LayoutField label="Finish Date / Time" htmlFor="jc-finish" error={fieldState.error?.message}>
+                  <Input id="jc-finish" type="datetime-local" {...field} />
+                </LayoutField>
+              )} />
+              <FormField control={form.control} name="engineerName" render={({ field, fieldState }) => (
+                <LayoutField label="Name (Engineer)" htmlFor="jc-engineer" required error={fieldState.error?.message}>
+                  <Input id="jc-engineer" placeholder="Engineer / technician name" className={invalid(fieldState.error)} {...field} />
+                </LayoutField>
+              )} />
+            </FormSection>
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

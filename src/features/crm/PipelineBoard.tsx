@@ -55,7 +55,7 @@ export function PipelineBoard({ quotations, selectedId, onSelect, onDropPhase }:
               onClick={() => setLostOpen(true)}
               {...dropTarget(col)}
               className={cn(
-                'flex shrink-0 items-center gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 hover:bg-muted/60',
+                'flex shrink-0 items-center gap-2 self-start rounded-xl border border-dashed border-border bg-card/70 px-3 py-2.5 transition-colors hover:bg-card',
                 overCol === col && 'ring-2 ring-primary',
               )}
             >
@@ -71,12 +71,12 @@ export function PipelineBoard({ quotations, selectedId, onSelect, onDropPhase }:
             key={col}
             data-testid={`column-${col}`}
             {...dropTarget(col)}
-            className={cn('min-w-0 flex-1 rounded-lg border border-border bg-muted/30 p-3', overCol === col && 'ring-2 ring-primary')}
+            className={cn('min-w-0 flex-1 rounded-xl border border-border bg-muted/40 p-3 transition-shadow', overCol === col && 'ring-2 ring-primary ring-offset-2 ring-offset-background')}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <PhaseBadge phase={col} />
-                <span className="text-sm text-muted-foreground" data-testid={`count-${col}`}>{sum.count}</span>
+                <span className="rounded-full bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground shadow-sm" data-testid={`count-${col}`}>{sum.count}</span>
               </div>
               <div className="flex items-center gap-1">
                 <span className="text-sm font-medium tabular-nums" data-testid={`amount-${col}`}>{sum.label}</span>
@@ -95,7 +95,7 @@ export function PipelineBoard({ quotations, selectedId, onSelect, onDropPhase }:
               </div>
             </div>
             <div className="space-y-2">
-              {items.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">No quotations</p>}
+              {items.length === 0 && <p className="rounded-lg border border-dashed border-border py-6 text-center text-sm text-muted-foreground">No quotations</p>}
               {items.map((q) => {
                 const m = cardModel(q);
                 return (
@@ -103,8 +103,8 @@ export function PipelineBoard({ quotations, selectedId, onSelect, onDropPhase }:
                     key={q.id} draggable data-testid={`card-${q.id}`}
                     onDragStart={(e) => e.dataTransfer.setData('text/plain', q.id)}
                     className={cn(
-                      'cursor-grab rounded-md border border-border bg-background shadow-sm',
-                      selectedId === q.id && 'ring-2 ring-primary',
+                      'cursor-grab rounded-lg border border-border bg-card shadow-card transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-md active:cursor-grabbing',
+                      selectedId === q.id && 'border-primary/50 ring-2 ring-primary/30',
                     )}
                   >
                     <button className="w-full p-3 text-left" onClick={() => onSelect(q)}>

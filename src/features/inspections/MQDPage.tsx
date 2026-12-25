@@ -5,7 +5,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { StatusBadge } from '@/components/common/StatusBadge';
 import { LoadingState } from '@/components/common/EmptyState';
 import { ApiErrorNotice, ApiSessionGate, errorText } from '@/components/common/ApiStatus';
-import { DataTable, type Column } from '@/components/tables/DataTable';
+import { DataTable, type Column, type QuickFilter } from '@/components/tables/DataTable';
 import { Button } from '@/components/ui/button';
 import { toastError, toastSuccess } from '@/lib/toast-helper';
 import {
@@ -36,6 +36,11 @@ interface Row {
   date: string;
   status: 'Draft' | 'Completed';
 }
+
+const QUICK_FILTERS: QuickFilter<Row>[] = [
+  { label: 'Incomplete', test: (r) => r.status !== 'Completed' },
+  { label: 'Completed', test: (r) => r.status === 'Completed' },
+];
 
 function MqdReports() {
   const world = useCollectionWorld();
@@ -195,6 +200,8 @@ function MqdReports() {
       <DataTable
         columns={columns}
         data={rows}
+        quickFilters={QUICK_FILTERS}
+        activeRowKey={dialogOpen ? editing?.id ?? null : null}
         searchable
         searchPlaceholder="Search by reference, fleet no, hirer..."
         searchKeys={['reference', 'fleetNo', 'hirer', 'collectionNo']}

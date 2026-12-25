@@ -99,10 +99,10 @@ export function AppsPage() {
             const Icon = app.icon;
             const deps = (app.depends ?? []).map((d) => getApp(d)?.name).filter(Boolean) as string[];
             return (
-              <Card key={app.id} className="flex flex-col p-4">
+              <Card key={app.id} className="flex flex-col p-5 transition-[box-shadow,transform] hover:-translate-y-0.5 hover:shadow-md">
                 <div className="flex items-start gap-3">
                   <div
-                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-white shadow-sm"
                     style={{ background: `linear-gradient(135deg, ${app.color ?? '#6366f1'}, ${app.color ?? '#8b5cf6'}cc)` }}
                   >
                     <Icon className="h-6 w-6" />

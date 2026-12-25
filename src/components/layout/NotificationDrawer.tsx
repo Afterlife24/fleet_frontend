@@ -51,14 +51,14 @@ export function NotificationDrawer() {
                 onClick={() => { if (n.actionUrl) { navigate(n.actionUrl); close(); } }}
                 className={cn(
                   'flex w-full gap-3 border-b border-border px-5 py-4 text-left transition-colors hover:bg-muted/40',
-                  !n.read && 'bg-sky-50/40 dark:bg-sky-950/20'
+                  !n.read && 'bg-primary/[0.04]'
                 )}
               >
                 <Icon className={cn('mt-0.5 h-5 w-5 shrink-0', COLORS[n.type])} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-semibold text-foreground">{n.title}</p>
-                    {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-sky-500" />}
+                    {!n.read && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />}
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">{n.message}</p>
                   <div className="mt-2 flex items-center gap-2">

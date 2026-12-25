@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
+import { useInRouterContext } from 'react-router-dom';
 import { CheckCircle2, Download, FileText, PackageCheck, Plus, QrCode, Upload } from 'lucide-react';
 import { QrScanner } from '@/features/gate/QrScanner';
 import { DriverSelect } from '@/components/common/ValueSelect';
 import { PageHeader } from '@/components/common/PageHeader';
-import { DataTable, type Column } from '@/components/tables/DataTable';
+import { FormField, FormSection } from '@/components/common/FormLayout';
+import { SELECT_CLASS } from '@/components/common/formClasses';
+import { DataTable, type Column, type QuickFilter } from '@/components/tables/DataTable';
+import { RecordHeader } from '@/components/common/RecordHeader';
+import { useOpenOnParam } from '@/lib/useOpenOnParam';
+import { useFormShortcuts } from '@/lib/useFormShortcuts';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -23,7 +29,6 @@ import type { DeliveryNoteDto } from '@/services/api/documents';
 import type { Booking } from '@/types/booking';
 import { toastSuccess } from '@/lib/toast-helper';
 
-const selectClass = 'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm';
 /** Delivery Note page. Lists, creates and edits delivery notes through `/api/v1/delivery-notes`; waits for the API session. */
 export function DeliveryNotePage() {
   return (
@@ -33,7 +38,20 @@ export function DeliveryNotePage() {
   );
 }
 
+/** Opens the create form for `?new=1` (only inside a router; the page is also rendered on its own). */
+function OpenOnNewParam({ onOpen }: { onOpen: () => void }) {
+  useOpenOnParam(onOpen);
+  return null;
+}
+
+const quickFilters = (today: string): QuickFilter<DeliveryNoteDto>[] => [
+  { label: 'To confirm', test: (r) => !r.confirmedAt },
+  { label: 'Due today or late', test: (r) => !r.confirmedAt && !!r.noteDate && r.noteDate <= today },
+  { label: 'Delivered', test: (r) => !!r.confirmedAt },
+];
+
 function DeliveryNoteScreen() {
+  const inRouter = useInRouterContext();
   const notes = useDeliveryNotes();
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -65,11 +83,12 @@ function DeliveryNoteScreen() {
 
   return (
     <div className="space-y-5">
+      {inRouter && <OpenOnNewParam onOpen={() => setCreateOpen(true)} />}
       <PageHeader
         title="Delivery Note"
         description="Proof of delivery for a quotation: one delivery note per quotation. Mark it delivered here, or the Site Supervisor scans its QR at the site"
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={() => setScanOpen(true)}><QrCode className="mr-1.5 h-4 w-4" />Scan to confirm</Button>
             <Button size="sm" onClick={() => setCreateOpen(true)}><Plus className="mr-1.5 h-4 w-4" />New Delivery Note</Button>
           </div>
@@ -81,6 +100,8 @@ function DeliveryNoteScreen() {
         <DataTable<DeliveryNoteDto>
           columns={columns}
           data={notes.data}
+          quickFilters={quickFilters(todayIso())}
+          activeRowKey={selectedId}
           searchable
           searchPlaceholder="Search delivery notes..."
           searchKeys={['number', 'qtNumber', 'customerName', 'bookingReference', 'driverName', 'deliveryAddress']}
@@ -193,7 +214,7 @@ function ScanConfirmDialog({ open, onClose }: { open: boolean; onClose: () => vo
           <DialogDescription>Scan the QR code on the Delivery Note at the customer site.</DialogDescription>
         </DialogHeader>
         {done ? (
-          <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm" data-testid="scan-confirmed">
+          <div className="space-y-2 rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 p-3 text-sm" data-testid="scan-confirmed">
             <div className="flex items-center gap-2 font-medium text-emerald-800">
               <CheckCircle2 className="h-4 w-4" /> Delivery {done.number} delivered
             </div>
@@ -207,18 +228,17 @@ function ScanConfirmDialog({ open, onClose }: { open: boolean; onClose: () => vo
             {open && !confirm.isPending && (
               <QrScanner key={scanKey} active={open && !confirm.isPending} onDecode={(text) => void submit(text)} />
             )}
-            <div className="space-y-1">
-              <label htmlFor="dn-qr-manual" className="text-xs font-medium text-muted-foreground">Or paste the QR text</label>
+            <FormField label="Or paste the QR text" htmlFor="dn-qr-manual" hint="Use this when the camera cannot read the code.">
               <div className="flex gap-2">
-                <Input id="dn-qr-manual" value={manual} placeholder="AXLEOPS-DN:..." onChange={(e) => setManual(e.target.value)} />
-                <Button type="button" disabled={!manual.trim() || confirm.isPending} onClick={() => void submit(manual)}>Confirm</Button>
+                <Input id="dn-qr-manual" className="max-sm:h-11" value={manual} placeholder="AXLEOPS-DN:..." onChange={(e) => setManual(e.target.value)} />
+                <Button type="button" className="max-sm:h-11" disabled={!manual.trim() || confirm.isPending} onClick={() => void submit(manual)}>Confirm</Button>
               </div>
-            </div>
+            </FormField>
           </div>
         )}
         <DialogFooter>
-          {done && <Button type="button" variant="outline" onClick={reset}>Scan another</Button>}
-          <Button type="button" variant={done ? 'default' : 'outline'} onClick={close}>Close</Button>
+          {done && <Button type="button" variant="outline" className="max-sm:h-11 max-sm:w-full" onClick={reset}>Scan another</Button>}
+          <Button type="button" variant={done ? 'default' : 'outline'} className="max-sm:h-11 max-sm:w-full" onClick={close}>Close</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -243,6 +263,8 @@ function CreateDialog({ open, onClose, onCreated }: {
   }, [open]);
   const options = quotations.data ?? [];
   const selected = options.find((q) => q.quotationId === quotationId);
+  const canCreate = !!quotationId && !!noteDate && !create.isPending;
+  const dirty = !!(quotationId || address.trim() || driverName.trim() || notes.trim());
   const phaseLabel = (p: string) => (p === 'WON' ? 'Won' : p === 'TENDER' ? 'Tender' : 'Awaiting');
   // The delivery date is the hire start date of the quotation; the server refuses any other date.
   const pick = (id: string) => {
@@ -271,67 +293,69 @@ function CreateDialog({ open, onClose, onCreated }: {
       setError(err); // entered values are kept
     }
   };
+  useFormShortcuts({ open, dirty, onSubmit: () => { if (canCreate) void save(); } });
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>New Delivery Note</DialogTitle>
           <DialogDescription>Choose a quotation (any stage except Lost). Creating the delivery note marks the quotation as Won.</DialogDescription>
         </DialogHeader>
-        <div className="space-y-3">
+        <div className="space-y-4">
           {error != null && <ApiErrorNotice error={error} />}
-          <div className="space-y-1">
-            <label htmlFor="dn-quotation" className="text-xs font-medium text-muted-foreground">Quotation <span className="text-rose-500">*</span></label>
-            <select id="dn-quotation" className={selectClass} value={quotationId} onChange={(e) => pick(e.target.value)}>
-              <option value="">Select a quotation</option>
-              {options.map((q) => (
-                <option key={q.quotationId} value={q.quotationId} disabled={!q.available}>
-                  {q.quotationNo} &middot; {q.customerName}{q.fleetNo ? ` \u00B7 ${q.fleetNo}` : ''} &middot; {phaseLabel(q.phase)}
-                  {!q.available && q.reason ? ` (${q.reason})` : ''}
-                </option>
-              ))}
-            </select>
-            {quotations.isLoading && <p className="text-xs text-muted-foreground">Loading quotations...</p>}
-            {quotations.data && options.length === 0 && (
-              <p className="text-xs text-muted-foreground">No quotations yet. Create one in CRM.</p>
-            )}
-            {quotations.data && options.length > 0 && !options.some((q) => q.available) && (
-              <p className="text-xs text-muted-foreground">No quotation is ready. A quotation needs a fleet and hire dates in its hire agreement.</p>
-            )}
-            {selected && selected.phase !== 'WON' && (
-              <p className="text-xs text-amber-700" data-testid="dn-will-win">Quotation {selected.quotationNo} will be marked as Won.</p>
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="dn-date" className="text-xs font-medium text-muted-foreground">Delivery date</label>
+          <FormSection step={1} title="What is delivered" description="The fleet, customer and hire dates come from the chosen quotation." columns={1}>
+            <FormField label="Quotation" htmlFor="dn-quotation" required>
+              <select id="dn-quotation" className={SELECT_CLASS} value={quotationId} onChange={(e) => pick(e.target.value)}>
+                <option value="">Select a quotation</option>
+                {options.map((q) => (
+                  <option key={q.quotationId} value={q.quotationId} disabled={!q.available}>
+                    {q.quotationNo} &middot; {q.customerName}{q.fleetNo ? ` \u00B7 ${q.fleetNo}` : ''} &middot; {phaseLabel(q.phase)}
+                    {!q.available && q.reason ? ` (${q.reason})` : ''}
+                  </option>
+                ))}
+              </select>
+              {quotations.isLoading && <p className="text-xs text-muted-foreground">Loading quotations...</p>}
+              {quotations.data && options.length === 0 && (
+                <p className="text-xs text-muted-foreground">No quotations yet. Create one in CRM.</p>
+              )}
+              {quotations.data && options.length > 0 && !options.some((q) => q.available) && (
+                <p className="text-xs text-muted-foreground">No quotation is ready. A quotation needs a fleet and hire dates in its hire agreement.</p>
+              )}
+              {selected && selected.phase !== 'WON' && (
+                <p className="text-xs text-amber-700" data-testid="dn-will-win">Quotation {selected.quotationNo} will be marked as Won.</p>
+              )}
+            </FormField>
+          </FormSection>
+          <FormSection step={2} title="Delivery details" description="When and where the machine is delivered, and who drives it there." columns={2}>
+            <FormField
+              label="Delivery date" htmlFor="dn-date"
+              hint={selected?.hireStartDate ? `Must be the hire start date (${dmy(selected.hireStartDate)}).` : undefined}
+            >
               <Input id="dn-date" type="date" value={noteDate} onChange={(e) => setNoteDate(e.target.value)} />
-              {selected?.hireStartDate && <p className="text-xs text-muted-foreground">Must be the hire start date ({dmy(selected.hireStartDate)}).</p>}
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="dn-driver" className="text-xs font-medium text-muted-foreground">Driver</label>
+            </FormField>
+            <FormField label="Driver" htmlFor="dn-driver">
               <DriverSelect id="dn-driver" value={driverName} onChange={setDriverName} />
-            </div>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="dn-address" className="text-xs font-medium text-muted-foreground">Delivery address</label>
-            <Input id="dn-address" value={address} onChange={(e) => setAddress(e.target.value)} />
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="dn-notes" className="text-xs font-medium text-muted-foreground">Notes</label>
-            <Textarea id="dn-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
-          </div>
+            </FormField>
+            <FormField label="Delivery address" htmlFor="dn-address" full>
+              <Input id="dn-address" value={address} placeholder="Site name, area and city" onChange={(e) => setAddress(e.target.value)} />
+            </FormField>
+            <FormField label="Notes" htmlFor="dn-notes" full>
+              <Textarea id="dn-notes" rows={2} value={notes} placeholder="e.g. Gate pass needed, call the site contact on arrival" onChange={(e) => setNotes(e.target.value)} />
+            </FormField>
+          </FormSection>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="button" disabled={!quotationId || !noteDate || create.isPending} onClick={() => void save()}>
+          <Button type="button" variant="outline" className="max-sm:h-11 max-sm:w-full" onClick={onClose}>Cancel</Button>
+          <Button type="button" className="max-sm:h-11 max-sm:w-full" disabled={!canCreate} onClick={() => void save()}>
             {create.isPending ? 'Creating...' : 'Create Delivery Note'}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
-}function DetailDialog({ id, onClose, onMarkDelivered }: { id: string; onClose: () => void; onMarkDelivered: (dn: DeliveryNoteDto) => void }) {
+}
+
+function DetailDialog({ id, onClose, onMarkDelivered }: { id: string; onClose: () => void; onMarkDelivered: (dn: DeliveryNoteDto) => void }) {
   const notes = useDeliveryNotes();
   const bookings = useBookings();
   const dn = notes.data?.find((d) => d.id === id) ?? null;
@@ -453,47 +477,53 @@ function CreateDialog({ open, onClose, onCreated }: {
           </DialogDescription>
         </DialogHeader>
         {dn && (
-          <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="dn-confirmation">
-            {dn.confirmedAt
-              ? (
-                <span className="text-emerald-700">
-                  Delivered {formatStamp(dn.confirmedAt)} by {dn.confirmedByName ?? '—'} ({dn.confirmationMethod === 'MANUAL' ? 'marked as delivered' : 'QR scan'})
-                </span>
-              )
-              : (
-                <>
-                  <span className="text-muted-foreground">Pending. Mark it delivered here, or the Site Supervisor scans the QR on the PDF.</span>
-                  <Button type="button" size="sm" className="ml-auto" onClick={() => onMarkDelivered(dn)}>
-                    <PackageCheck className="mr-1 h-4 w-4" />Mark as delivered
-                  </Button>
-                </>
+          <div data-testid="dn-confirmation">
+            <RecordHeader
+              icon={PackageCheck}
+              title={dn.number}
+              status={dn.confirmedAt ? 'Delivered' : 'Pending'}
+              subtitle={dn.confirmedAt
+                ? (
+                  <span className="text-emerald-700">
+                    Delivered {formatStamp(dn.confirmedAt)} by {dn.confirmedByName ?? '—'} ({dn.confirmationMethod === 'MANUAL' ? 'marked as delivered' : 'QR scan'})
+                  </span>
+                )
+                : 'Pending. Mark it delivered here, or the Site Supervisor scans the QR on the PDF.'}
+              facts={[
+                { label: 'Customer', value: dn.customerName || '—' },
+                { label: 'Fleet', value: dn.fleetNo || '—' },
+                { label: 'Date', value: dn.noteDate ? dmy(dn.noteDate) : '—' },
+                { label: 'Site', value: dn.deliveryAddress || '—' },
+              ]}
+              primary={dn.confirmedAt ? undefined : (
+                <Button type="button" size="sm" className="max-sm:h-11 max-sm:w-full" onClick={() => onMarkDelivered(dn)}>
+                  <PackageCheck className="mr-1 h-4 w-4" />Mark as delivered
+                </Button>
               )}
+            />
           </div>
         )}
         {error != null && <ApiErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}
         {!dn && <LoadingState />}
         {dn && (
           <div className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1 sm:col-span-2">
-                <span className="text-xs font-medium text-muted-foreground">Delivery address</span>
+            <FormSection title="Receipt details" description="Who received the machine at the site and any remarks for the printed note." columns={2}>
+              <div className="min-w-0 space-y-1.5 sm:col-span-full">
+                <span className="block text-[13px] font-medium text-foreground/90">Delivery address</span>
                 <p className="text-sm">{dn.deliveryAddress}</p>
               </div>
-              <div className="space-y-1">
-                <label htmlFor="dn-received" className="text-xs font-medium text-muted-foreground">Received by</label>
-                <Input id="dn-received" value={receivedByName} onChange={(e) => setReceivedByName(e.target.value)} />
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="dn-driver-edit" className="text-xs font-medium text-muted-foreground">Driver</label>
+              <FormField label="Received by" htmlFor="dn-received">
+                <Input id="dn-received" value={receivedByName} placeholder="Name of the person at the site" onChange={(e) => setReceivedByName(e.target.value)} />
+              </FormField>
+              <FormField label="Driver" htmlFor="dn-driver-edit">
                 <DriverSelect id="dn-driver-edit" value={driverName} onChange={setDriverName} />
-              </div>
-              <div className="space-y-1 sm:col-span-2">
-                <label htmlFor="dn-notes-edit" className="text-xs font-medium text-muted-foreground">Notes</label>
+              </FormField>
+              <FormField label="Notes" htmlFor="dn-notes-edit" full>
                 <Textarea id="dn-notes-edit" rows={2} value={notesText} onChange={(e) => setNotesText(e.target.value)} />
-              </div>
-            </div>
+              </FormField>
+            </FormSection>
 
-            <div className="space-y-3 rounded-md border p-3">
+            <div className="space-y-3 rounded-xl border border-border bg-card p-3 shadow-card">
               <div className="flex flex-wrap items-center gap-2">
                 <FileText className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium">Delivery note PDF</span>
@@ -518,10 +548,13 @@ function CreateDialog({ open, onClose, onCreated }: {
                     </Button>
                   )}
                 </div>
-                <input
-                  aria-label="Signed copy file" type="file" accept="application/pdf,image/png,image/jpeg" className="text-sm"
-                  disabled={!pdf} onChange={(e) => setSignedFile(e.target.files?.[0] ?? null)}
-                />
+                <div className="rounded-lg border border-dashed border-input bg-muted/30 px-3 py-2.5">
+                  <input
+                    aria-label="Signed copy file" type="file" accept="application/pdf,image/png,image/jpeg"
+                    className="block w-full min-w-0 text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-primary hover:file:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={!pdf} onChange={(e) => setSignedFile(e.target.files?.[0] ?? null)}
+                  />
+                </div>
                 {!pdf && <p className="text-xs text-muted-foreground">Generate the PDF first; the signed copy attaches to it.</p>}
                 {signed && signedFile && (
                   <Input aria-label="Replacement reason" placeholder="Reason for replacing the signed copy" value={replaceReason} onChange={(e) => setReplaceReason(e.target.value)} />
@@ -538,8 +571,8 @@ function CreateDialog({ open, onClose, onCreated }: {
           </div>
         )}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>Close</Button>
-          <Button type="button" disabled={!dn || saving} onClick={() => void save()}>{update.isPending ? 'Saving...' : 'Save Changes'}</Button>
+          <Button type="button" variant="outline" className="max-sm:h-11 max-sm:w-full" onClick={onClose}>Close</Button>
+          <Button type="button" className="max-sm:h-11 max-sm:w-full" disabled={!dn || saving} onClick={() => void save()}>{update.isPending ? 'Saving...' : 'Save Changes'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

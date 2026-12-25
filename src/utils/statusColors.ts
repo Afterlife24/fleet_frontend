@@ -77,6 +77,27 @@ const STATUS_COLORS: Record<string, keyof typeof PALETTE> = {
   'Enquiry': 'slate',
   'Confirmed': 'indigo',
   'Off Hire': 'amber',
+  // Hire lifecycle (same meaning everywhere): due back soon is amber, late is red
+  'Reserved': 'indigo',
+  'Due Back': 'amber',
+  'Overdue': 'red',
+  'Late': 'red',
+  'Picked Up': 'orange',
+  'Collected': 'teal',
+  // Quotation phases
+  'Awaiting': 'slate',
+  'Tender': 'indigo',
+  'Won': 'green',
+  'Lost': 'red',
+  // Documents and invoices
+  'Issued': 'blue',
+  'Sent': 'blue',
+  'Paid': 'green',
+  'Partially Paid': 'amber',
+  'Expired': 'red',
+  'Valid': 'green',
+  'Expiring': 'amber',
+  'Incomplete': 'amber',
 };
 
 export function getStatusColor(status: string): ColorSet {

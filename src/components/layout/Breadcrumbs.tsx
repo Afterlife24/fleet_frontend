@@ -15,15 +15,15 @@ export function Breadcrumbs() {
   }
 
   return (
-    <nav className="flex items-center gap-1.5 text-xs text-muted-foreground">
+    <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
       {items.map((item, i) => (
         <span key={item.path} className="flex items-center gap-1.5">
           {i > 0 && <ChevronRight className="h-3 w-3 text-muted-foreground/50" />}
           {i === 0 && <Home className="h-3.5 w-3.5" />}
           {i === items.length - 1 ? (
-            <span className="font-medium text-foreground">{item.label}</span>
+            <span aria-current="page" className="truncate font-medium text-foreground">{item.label}</span>
           ) : (
-            <Link to={item.path} className="transition-colors hover:text-foreground">
+            <Link to={item.path} className="rounded transition-colors hover:text-primary">
               {item.label}
             </Link>
           )}

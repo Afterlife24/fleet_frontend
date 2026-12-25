@@ -13,6 +13,7 @@ import { CalendarView } from './CalendarView';
 import { BookingFormDialog } from './BookingFormDialog';
 import { BookingDetailDialog } from './BookingDetailDialog';
 import { displayStatus } from './bookingRecord';
+import { useOpenOnParam } from '@/lib/useOpenOnParam';
 
 /** Planner (Hire Desk). Reads and writes bookings through `/api/v1/bookings`; waits for the API session. */
 export function PlannerPage() {
@@ -32,6 +33,8 @@ function PlannerScreen() {
   const today = new Date().toISOString().slice(0, 10);
 
   const openNew = () => { setEditing(null); setFormOpen(true); };
+  // "+ New" / command palette: /planner?new=1 opens New booking.
+  useOpenOnParam(openNew);
   const openEdit = (b: Booking) => { setDetailId(null); setEditing(b); setFormOpen(true); };
 
   const columns: Column<Booking>[] = [
@@ -84,6 +87,7 @@ function PlannerScreen() {
               searchKeys={['reference', 'customerName', 'assetNumber', 'status']}
               onRowClick={(r) => setDetailId(r.id)}
               rowKey={(r) => r.id}
+              activeRowKey={detailId}
               pageSize={15}
               emptyMessage="No bookings yet. Click 'New Booking' to add one."
             />

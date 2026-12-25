@@ -12,7 +12,7 @@ function LinkList({ title, rows }: { title: string; rows: { id: string; label: s
       ) : (
         <ul className="space-y-1">
           {rows.map((r) => (
-            <li key={r.id} className="flex items-center justify-between rounded-md border border-border px-3 py-1.5 text-xs">
+            <li key={r.id} className="flex items-center justify-between rounded-lg border border-border px-3 py-1.5 text-xs">
               <span className="font-mono font-semibold text-foreground">{r.label}</span>
               <span className="text-muted-foreground">{r.detail}</span>
             </li>

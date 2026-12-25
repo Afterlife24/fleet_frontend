@@ -129,7 +129,7 @@ function TripbaseReport() {
             AED {totals.cost.toLocaleString('en-AE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
         </Card>
-        <Card className={cn('p-4', totals.profitLoss >= 0 ? 'border-emerald-200 bg-emerald-50' : 'border-red-200 bg-red-50')}>
+        <Card className={cn('p-4', totals.profitLoss >= 0 ? 'border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40' : 'border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/40')}>
           <p className="text-xs text-muted-foreground">Net P/L</p>
           <div className="mt-1 flex items-center gap-2">
             {totals.profitLoss >= 0 ? (
@@ -154,7 +154,7 @@ function TripbaseReport() {
           type="month"
           value={selectedMonth}
           onChange={(e) => setSelectedMonth(e.target.value)}
-          className="rounded-md border border-input bg-background px-3 py-1.5 text-sm"
+          className="rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 px-3 py-1.5 text-sm"
         />
       </div>
 

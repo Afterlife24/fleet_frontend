@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { FormField, FormSection } from '@/components/common/FormLayout';
+import { SELECT_CLASS, invalid } from '@/components/common/formClasses';
 import { ApiErrorNotice, describeApiError } from '@/components/common/ApiStatus';
 import { fetchInvoice, useCancelInvoice, useReportInvoicePayment } from '@/hooks/api/useInvoicesApi';
 import type { InvoiceDto, ReportedPaymentStatus } from '@/services/api/invoices';
 import { toastSuccess } from '@/lib/toast-helper';
-
-const selectClass = 'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm';
 
 /** Cancels the latest Draft invoice of a quotation. A reason is required; the server rejects any other invoice. */
 export function CancelInvoiceDialog({ invoice, onClose }: { invoice: InvoiceDto | null; onClose: () => void }) {
@@ -51,16 +51,20 @@ export function CancelInvoiceDialog({ invoice, onClose }: { invoice: InvoiceDto 
   return (
     <Dialog open={!!invoice} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-lg">
-        <DialogHeader><DialogTitle>Cancel invoice {invoice?.invoiceNo}</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          {error != null && <ApiErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}
-          <p className="text-sm text-muted-foreground">
+        <DialogHeader>
+          <DialogTitle>Cancel invoice {invoice?.invoiceNo}</DialogTitle>
+          <DialogDescription>
             Only the latest Draft invoice of a quotation can be cancelled. Its billing period becomes available again.
-          </p>
-          <div className="space-y-1">
-            <label htmlFor="invoice-cancel-reason" className="text-xs font-medium text-muted-foreground">Reason <span className="text-rose-500">*</span></label>
-            <Textarea id="invoice-cancel-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-          </div>
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          {error != null && <ApiErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}
+          <FormField label="Reason" htmlFor="invoice-cancel-reason" required hint="Kept with the invoice history.">
+            <Textarea
+              id="invoice-cancel-reason" value={reason} placeholder="e.g. Wrong billing period, raised again"
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </FormField>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Keep invoice</Button>
@@ -126,31 +130,39 @@ export function PaymentStatusDialog({ invoice, onClose }: { invoice: InvoiceDto 
 
   return (
     <Dialog open={!!invoice} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-lg">
-        <DialogHeader><DialogTitle>Report payment status: {invoice?.invoiceNo}</DialogTitle></DialogHeader>
-        <div className="space-y-3">
-          {error != null && <ApiErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}
-          <p className="text-sm text-muted-foreground">
+      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Report payment status: {invoice?.invoiceNo}</DialogTitle>
+          <DialogDescription>
             Records the state reported by the accounting system. Invoice total: {invoice?.currencyCode} {invoice?.totalAmount}.
-          </p>
-          <div className="space-y-1">
-            <label htmlFor="invoice-pay-status" className="text-xs font-medium text-muted-foreground">Status</label>
-            <select id="invoice-pay-status" className={selectClass} value={status} onChange={(e) => pick(e.target.value as ReportedPaymentStatus)}>
-              <option value="Paid">Paid</option>
-              <option value="Overdue">Overdue</option>
-              <option value="Sent">Sent (unpaid, not overdue)</option>
-            </select>
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="invoice-pay-due" className="text-xs font-medium text-muted-foreground">Amount due</label>
-            <Input id="invoice-pay-due" type="number" min={0} step="0.01" value={status === 'Paid' ? '0.00' : amountDue}
-              disabled={status === 'Paid'} onChange={(e) => setAmountDue(e.target.value)} />
-            {fieldErrors.amountDue && <p className="text-xs text-rose-500">{fieldErrors.amountDue}</p>}
-          </div>
-          <div className="space-y-1">
-            <label htmlFor="invoice-pay-reason" className="text-xs font-medium text-muted-foreground">Reason / reference <span className="text-rose-500">*</span></label>
-            <Textarea id="invoice-pay-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
-          </div>
+          </DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          {error != null && <ApiErrorNotice error={error} onReload={() => void reload()} reloading={reloading} />}
+          <FormSection step={1} title="Payment state" description="What the accounting system shows for this invoice today." columns={2}>
+            <FormField label="Status" htmlFor="invoice-pay-status">
+              <select id="invoice-pay-status" className={SELECT_CLASS} value={status} onChange={(e) => pick(e.target.value as ReportedPaymentStatus)}>
+                <option value="Paid">Paid</option>
+                <option value="Overdue">Overdue</option>
+                <option value="Sent">Sent (unpaid, not overdue)</option>
+              </select>
+            </FormField>
+            <FormField
+              label="Amount due" htmlFor="invoice-pay-due" error={fieldErrors.amountDue}
+              hint={status === 'Paid' ? 'A paid invoice has nothing due.' : undefined}
+            >
+              <Input id="invoice-pay-due" type="number" min={0} step="0.01" value={status === 'Paid' ? '0.00' : amountDue}
+                className={invalid(fieldErrors.amountDue)} disabled={status === 'Paid'} onChange={(e) => setAmountDue(e.target.value)} />
+            </FormField>
+          </FormSection>
+          <FormSection step={2} title="Source" description="Where this status comes from, for the audit trail." columns={1}>
+            <FormField label="Reason / reference" htmlFor="invoice-pay-reason" required>
+              <Textarea
+                id="invoice-pay-reason" value={reason} placeholder="e.g. Receipt RCPT-1042 in the accounting system"
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </FormField>
+          </FormSection>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Close</Button>

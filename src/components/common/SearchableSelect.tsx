@@ -7,7 +7,7 @@ export interface SearchableOption {
   label: string;
 }
 
-const inputClass = 'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-sm disabled:cursor-not-allowed disabled:opacity-50';
+const inputClass = 'h-9 w-full rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 px-3 text-sm shadow-sm disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Matches first by where the typed text sits in the label (start, then start of a word, then anywhere), then alphabetically. */
 export function filterOptions(options: readonly SearchableOption[], query: string): SearchableOption[] {

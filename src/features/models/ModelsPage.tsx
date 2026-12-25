@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
-import { DataTable, type Column } from '@/components/tables/DataTable';
+import { DataTable, type Column, type QuickFilter } from '@/components/tables/DataTable';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { FormField, FormSection } from '@/components/common/FormLayout';
+import { SELECT_CLASS, invalid as invalidClass } from '@/components/common/formClasses';
 import { LoadingState } from '@/components/common/EmptyState';
 import { ApiErrorNotice, ApiSessionGate } from '@/components/common/ApiStatus';
 import {
@@ -36,6 +37,16 @@ function ModelsScreen() {
   const models = useMachineModels();
   const canManage = useSessionStore((s) => s.session?.permissions.includes('machines.write') ?? false);
   const [dialog, setDialog] = useState<{ open: boolean; model: MachineModelDto | null }>({ open: false, model: null });
+  // Chips for the three categories with the most models (only when there is more than one category).
+  const categoryFilters = useMemo<QuickFilter<MachineModelDto>[]>(() => {
+    const counts = new Map<string, number>();
+    for (const m of models.data ?? []) if (m.category) counts.set(m.category, (counts.get(m.category) ?? 0) + 1);
+    if (counts.size < 2) return [];
+    return [...counts.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .slice(0, 3)
+      .map(([cat]) => ({ label: cat, test: (m) => m.category === cat }));
+  }, [models.data]);
 
   const columns: Column<MachineModelDto>[] = [
     {
@@ -84,6 +95,7 @@ function ModelsScreen() {
           searchPlaceholder="Search models..."
           searchKeys={['make', 'model', 'category']}
           rowKey={(m) => m.id}
+          quickFilters={categoryFilters}
           pageSize={12}
           emptyMessage="No models yet. Click 'Add Model' to create one."
         />
@@ -151,51 +163,58 @@ function ModelDialog({ open, model, onClose }: { open: boolean; model: MachineMo
     }
   };
 
-  const selectClass = 'h-9 w-full rounded-md border border-input bg-background px-3 text-sm';
-  const required = (k: 'make' | 'model', label: string, placeholder: string) => (
-    <div className="space-y-1.5">
-      <Label htmlFor={`md-${k}`}>{label} <span className="text-rose-500">*</span></Label>
-      <Input id={`md-${k}`} value={form[k]} onChange={(e) => set(k, e.target.value)} placeholder={placeholder} />
-      {touched && !form[k].trim() && <p className="text-xs text-rose-500">{label} is required</p>}
-    </div>
-  );
-  const numeric = (k: 'platformHeightM' | 'workingHeightM' | 'capacityKg', label: string) => (
-    <div className="space-y-1.5">
-      <Label htmlFor={`md-${k}`}>{label}</Label>
-      <Input id={`md-${k}`} type="number" min={0} step="any" value={form[k]} onChange={(e) => set(k, e.target.value)} />
-      {numberProblem(form[k]) && <p className="text-xs text-rose-500">{numberProblem(form[k])}</p>}
-    </div>
+  const required = (k: 'make' | 'model', label: string, placeholder: string) => {
+    const err = touched && !form[k].trim() ? `${label} is required` : null;
+    return (
+      <FormField label={label} htmlFor={`md-${k}`} required error={err}>
+        <Input id={`md-${k}`} value={form[k]} className={invalidClass(err)} onChange={(e) => set(k, e.target.value)} placeholder={placeholder} />
+      </FormField>
+    );
+  };
+  const numeric = (k: 'platformHeightM' | 'workingHeightM' | 'capacityKg', label: string, placeholder: string) => (
+    <FormField label={label} htmlFor={`md-${k}`} error={numberProblem(form[k])}>
+      <Input
+        id={`md-${k}`} type="number" min={0} step="any" value={form[k]} placeholder={placeholder}
+        className={invalidClass(numberProblem(form[k]))} onChange={(e) => set(k, e.target.value)}
+      />
+    </FormField>
   );
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{model ? 'Edit Model' : 'Add Model'}</DialogTitle>
           <DialogDescription>Models appear in the Model dropdown when adding a machine to the fleet.</DialogDescription>
         </DialogHeader>
-        {error != null && <ApiErrorNotice error={error} />}
-        <div className="grid grid-cols-2 gap-4">
-          {required('make', 'Make', 'e.g. JLG')}
-          {required('model', 'Model', 'e.g. 1930ES')}
-          <div className="space-y-1.5">
-            <Label htmlFor="md-category">Category <span className="text-rose-500">*</span></Label>
-            <select id="md-category" value={form.category} onChange={(e) => set('category', e.target.value)} className={selectClass}>
-              {!MODEL_CATEGORIES.includes(form.category as (typeof MODEL_CATEGORIES)[number]) && form.category && <option value={form.category}>{form.category}</option>}
-              {MODEL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-            </select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="md-powerSource">Power source</Label>
-            <select id="md-powerSource" value={form.powerSource} onChange={(e) => set('powerSource', e.target.value)} className={selectClass}>
-              <option value="">—</option>
-              {!POWER_SOURCES.includes(form.powerSource as (typeof POWER_SOURCES)[number]) && form.powerSource && <option value={form.powerSource}>{form.powerSource}</option>}
-              {POWER_SOURCES.map((p) => <option key={p} value={p}>{p}</option>)}
-            </select>
-          </div>
-          {numeric('platformHeightM', 'Platform height (m)')}
-          {numeric('workingHeightM', 'Working height (m)')}
-          {numeric('capacityKg', 'Capacity (kg)')}
+        <div className="space-y-4">
+          {error != null && <ApiErrorNotice error={error} />}
+          <FormSection step={1} title="Identification" description="The manufacturer, model name and type of machine.">
+            {required('make', 'Make', 'e.g. JLG')}
+            {required('model', 'Model', 'e.g. 1930ES')}
+            <FormField label="Category" htmlFor="md-category" required>
+              <select id="md-category" value={form.category} onChange={(e) => set('category', e.target.value)} className={SELECT_CLASS}>
+                {!MODEL_CATEGORIES.includes(form.category as (typeof MODEL_CATEGORIES)[number]) && form.category && <option value={form.category}>{form.category}</option>}
+                {MODEL_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </FormField>
+            <FormField label="Power source" htmlFor="md-powerSource">
+              <select id="md-powerSource" value={form.powerSource} onChange={(e) => set('powerSource', e.target.value)} className={SELECT_CLASS}>
+                <option value="">—</option>
+                {!POWER_SOURCES.includes(form.powerSource as (typeof POWER_SOURCES)[number]) && form.powerSource && <option value={form.powerSource}>{form.powerSource}</option>}
+                {POWER_SOURCES.map((p) => <option key={p} value={p}>{p}</option>)}
+              </select>
+            </FormField>
+          </FormSection>
+          <FormSection
+            step={2} title="Specifications" columns={3}
+            description="Optional. Leave a value blank if it does not apply."
+            aside={<span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Optional</span>}
+          >
+            {numeric('platformHeightM', 'Platform height (m)', 'e.g. 5.8')}
+            {numeric('workingHeightM', 'Working height (m)', 'e.g. 7.8')}
+            {numeric('capacityKg', 'Capacity (kg)', 'e.g. 230')}
+          </FormSection>
         </div>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

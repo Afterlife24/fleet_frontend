@@ -1,10 +1,13 @@
-import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { findNavItem } from '@/app/navigation';
+import { BRAND } from '@/constants/brand';
 import { Sidebar } from './Sidebar';
 import { Topbar } from './Topbar';
 import { NotificationDrawer } from './NotificationDrawer';
 import { CommandPalette } from './CommandPalette';
 import { Breadcrumbs } from './Breadcrumbs';
+import { MobileTabBar } from './MobileTabBar';
 import { useUIStore } from '@/store/uiStore';
 import { DevFixtureBadge } from '@/components/common/ApiStatus';
 import { useApiSession } from '@/services/api/session';
@@ -18,6 +21,22 @@ export function AppLayout() {
   useRetainedMirrorSync();
   useInvoiceMirrorSync();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const { pathname } = useLocation();
+  const mainRef = useRef<HTMLElement>(null);
+  // The browser tab names the screen, and a new screen starts at the top.
+  useEffect(() => {
+    const label = findNavItem(pathname)?.label;
+    document.title = label ? `${label} · ${BRAND.name}` : BRAND.name;
+    mainRef.current?.scrollTo({ top: 0 });
+  }, [pathname]);
+  // Dark or light screens, as chosen in the account menu.
+  const theme = useUIStore((st) => st.theme);
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.style.colorScheme = theme;
+    // Sign-in and sign-up pages stay light.
+    return () => { document.documentElement.classList.remove('dark'); document.documentElement.style.colorScheme = ''; };
+  }, [theme]);
   const closeMobileSidebar = () => setMobileSidebarOpen(false);
   const openMobileSidebar = () => setMobileSidebarOpen(true);
 
@@ -37,9 +56,9 @@ export function AppLayout() {
 
       <div className="flex flex-1 flex-col overflow-hidden">
         <Topbar onMenuClick={openMobileSidebar} />
-        <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
-            <div className="mb-4 flex items-center justify-between gap-3">
+        <main ref={mainRef} className="flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-[1600px] px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pb-10">
+            <div className="mb-5 flex items-center justify-between gap-3">
               <Breadcrumbs />
               <DevFixtureBadge />
             </div>
@@ -47,6 +66,7 @@ export function AppLayout() {
           </div>
         </main>
       </div>
+      <MobileTabBar onMenu={openMobileSidebar} />
       <NotificationDrawer />
       <CommandPalette />
     </div>
