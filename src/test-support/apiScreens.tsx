@@ -33,11 +33,12 @@ export function setSessionReady(): void {
   });
 }
 
-export function renderScreen(ui: ReactElement) {
+/** Renders a screen with react-query, a router and the confirm dialog host. `route` opens it at that URL (e.g. a deep link). */
+export function renderScreen(ui: ReactElement, { route }: { route?: string } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{ui}<ConfirmHost /></MemoryRouter>
+      <MemoryRouter initialEntries={route ? [route] : undefined}>{ui}<ConfirmHost /></MemoryRouter>
     </QueryClientProvider>,
   );
 }

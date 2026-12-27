@@ -190,4 +190,71 @@ describe('HireAgreementPage (API)', () => {
     expect(err.textContent).toContain('/api/v1');
     expect(screen.queryByText(AGREEMENT_NO)).toBeNull();
   });
+
+  // Opened from the invoice screen's "Fill in the hire agreement" button.
+  describe('link from the invoice screen', () => {
+    const ALL = 'deliveryLocation,monthlyRental,transportationCharges,paymentTerms,paymentMethod';
+    const emptyAgreement = (over = {}) => agreementDto('ha1', 'q2', {
+      deliveryLocation: '', monthlyRental: '0.00', transportationCharges: '0.00', paymentTerms: '', paymentMethod: '', ...over,
+    });
+    const rowInput = (label: string) => within(screen.getByText(label).closest('tr') as HTMLElement).getByRole('textbox') as HTMLInputElement;
+    const highlighted = () => document.querySelectorAll('.ring-amber-400');
+
+    it('opens the agreement of the linked quotation and highlights every missing field', async () => {
+      api.agreements.list.mockResolvedValue(page([emptyAgreement()]));
+      renderScreen(<HireAgreementPage />, { route: `/docs/quotation?quotation=q2&missing=${ALL}` });
+      await screen.findByText(`Editing ${AGREEMENT_NO}`);
+      const guide = screen.getByTestId('agreement-fill-guide');
+      expect(guide.textContent).toContain('Fill in the highlighted fields, then press Save');
+      expect(guide.textContent).toContain('Delivery location, Monthly rental, Transportation charges, Payment terms, Payment method');
+      expect(highlighted().length).toBe(5);
+    });
+
+    it('updates the list as fields are filled in, and offers the invoice after the save', async () => {
+      api.agreements.list.mockResolvedValue(page([emptyAgreement()]));
+      api.agreements.update.mockResolvedValue(agreementDto('ha1', 'q2', { rowVersion: 3 }));
+      renderScreen(<HireAgreementPage />, { route: `/docs/quotation?quotation=q2&missing=${ALL}` });
+      await screen.findByText(`Editing ${AGREEMENT_NO}`);
+      fireEvent.change(rowInput('Delivery Location'), { target: { value: 'Site B, Dubai' } });
+      expect(screen.getByTestId('agreement-fill-guide').textContent).not.toContain('Delivery location');
+      expect(highlighted().length).toBe(4);
+      const [monthly, transport] = screen.getAllByDisplayValue('0');
+      fireEvent.change(monthly, { target: { value: '5000' } });
+      fireEvent.change(transport, { target: { value: '300' } });
+      fireEvent.change(rowInput('Payment Terms'), { target: { value: '30 Days' } });
+      fireEvent.change(screen.getByLabelText('Payment Method'), { target: { value: 'Cheque' } });
+      expect(highlighted().length).toBe(0);
+      expect(screen.getByTestId('agreement-fill-guide').textContent).toContain('Press Save, then create the invoice');
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(api.agreements.update).toHaveBeenCalledTimes(1));
+      expect(api.agreements.update.mock.calls[0][2]).toMatchObject({
+        deliveryLocation: 'Site B, Dubai', monthlyRental: '5000', transportationCharges: '300', paymentTerms: '30 Days', paymentMethod: 'Cheque',
+      });
+      expect(await screen.findByText('The agreement is complete. You can create the invoice now.')).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'Go to Invoices' }).getAttribute('href')).toBe('/docs/invoice');
+    });
+
+    it('highlights only the fields the link names', async () => {
+      api.agreements.list.mockResolvedValue(page([emptyAgreement({ deliveryLocation: 'Site A' })]));
+      renderScreen(<HireAgreementPage />, { route: '/docs/quotation?quotation=q2&missing=paymentMethod' });
+      await screen.findByText(`Editing ${AGREEMENT_NO}`);
+      expect(highlighted().length).toBe(1);
+      expect(screen.getByTestId('agreement-fill-guide').textContent).toContain('Needed for the invoice: Payment method.');
+    });
+
+    it('says so when the linked quotation has no agreement, and stays on the list', async () => {
+      renderScreen(<HireAgreementPage />, { route: '/docs/quotation?quotation=nope&missing=paymentMethod' });
+      await screen.findByText(AGREEMENT_NO);
+      await waitFor(() => expect(toastError).toHaveBeenCalledWith('No hire agreement found for this quotation.'));
+      expect(screen.queryByTestId('agreement-fill-guide')).toBeNull();
+    });
+
+    it('opens normally (no guide, nothing highlighted) from the list', async () => {
+      api.agreements.list.mockResolvedValue(page([emptyAgreement()]));
+      renderScreen(<HireAgreementPage />);
+      await openAgreement();
+      expect(screen.queryByTestId('agreement-fill-guide')).toBeNull();
+      expect(highlighted().length).toBe(0);
+    });
+  });
 });

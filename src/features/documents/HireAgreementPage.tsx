@@ -22,6 +22,8 @@ import { toastSuccess, toastError } from '@/lib/toast-helper';
 import { confirmAction } from '@/lib/confirm';
 import { CompanyProfileWarning } from '@/components/common/CompanyProfileWarning';
 import { useCompanyProfile } from '@/hooks/useApiResources';
+import { Link, useInRouterContext, useSearchParams } from 'react-router-dom';
+import { AGREEMENT_FIELD_LABELS, agreementFieldEmpty } from './agreementGaps';
 
 
 function formatMoney(n: number) {
@@ -56,7 +58,28 @@ export function HireAgreementPage() {
   );
 }
 
+/**
+ * Opens the agreement of `?quotation=<id>` once the agreements are loaded, highlighting `?missing=a,b`, and then
+ * removes the parameters so Back and reload don't reopen it. Only rendered inside a router.
+ */
+function OpenFromLink({ agreements, onOpen }: { agreements: HireAgreement[] | undefined; onOpen: (a: HireAgreement, missing: string[]) => void }) {
+  const [params, setParams] = useSearchParams();
+  const quotationId = params.get('quotation');
+  useEffect(() => {
+    if (!quotationId || !agreements) return;
+    const a = agreements.find((x) => x.quotationId === quotationId && x.status !== 'Cancelled');
+    const next = new URLSearchParams(params);
+    next.delete('quotation'); next.delete('missing');
+    setParams(next, { replace: true });
+    if (a) onOpen(a, (params.get('missing') ?? '').split(',').filter(Boolean));
+    else toastError('No hire agreement found for this quotation.');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quotationId, agreements]);
+  return null;
+}
+
 function HireAgreementScreen() {
+  const inRouter = useInRouterContext();
   const crm = useCrmData();
   const customerQuery = useCustomerRecords();
   const updateMutation = useUpdateAgreement();
@@ -92,9 +115,17 @@ function HireAgreementScreen() {
   // Form field state. Every agreement belongs to its quotation (created with it, same number), so the form only
   // fills in an existing agreement: there is no "New Agreement", and the quotation and customer are fixed.
   const [form, setForm] = useState<Partial<HireAgreement>>({});
+  // Fields the invoice screen said are missing (opened from its "Fill in the hire agreement" link).
+  const [highlight, setHighlight] = useState<string[]>([]);
+  const [savedAfterFix, setSavedAfterFix] = useState(false);
+  const needs = (key: string) => highlight.includes(key) && agreementFieldEmpty((form as Record<string, unknown>)[key]);
+  const hl = (key: string) => (needs(key) ? 'rounded bg-amber-100 px-1 ring-2 ring-amber-400 print:bg-transparent print:ring-0' : '');
+  const stillMissing = highlight.filter((k) => agreementFieldEmpty((form as Record<string, unknown>)[k]));
   const quotation = (crm.data?.quotations ?? []).find((q) => q.id === form.quotationId);
   const customerMap = new Map(customers.map((c) => [c.id, { code: c.customerId, name: c.customerName }]));
-  const openEdit = (rec: HireAgreement) => {
+  const openEdit = (rec: HireAgreement, missing: string[] = []) => {
+    setHighlight(missing);
+    setSavedAfterFix(false);
     setForm({ ...rec });
     setEditRecord(rec);
     setSaveError(null);
@@ -152,6 +183,7 @@ function HireAgreementScreen() {
       });
       showSaved(dto);
       toastSuccess('Agreement saved');
+      if (highlight.length > 0) setSavedAfterFix(true);
     } catch (err) {
       // The form keeps every entered value.
       setSaveError(err);
@@ -227,9 +259,11 @@ function HireAgreementScreen() {
 
   if (crm.isError) return <ApiErrorNotice error={crm.error} onRetry={() => void crm.refetch()} />;
 
+  const opener = inRouter ? <OpenFromLink agreements={agreements as HireAgreement[] | undefined} onOpen={openEdit} /> : null;
   if (view === 'list') {
     return (
       <div className="space-y-5">
+        {opener}
         <PageHeader
           title="Quotation / Hire Agreement"
           description="Every quotation has its hire agreement, created with it in CRM. Open one to fill it in, save and download it."
@@ -276,6 +310,34 @@ function HireAgreementScreen() {
         </div>
       </div>
 
+      {opener}
+      {highlight.length > 0 && (
+        <div
+          role="status" data-testid="agreement-fill-guide"
+          className={cn('mx-auto max-w-4xl rounded-xl border p-3 text-sm print:hidden',
+            stillMissing.length === 0 && savedAfterFix
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+              : 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200')}
+        >
+          {stillMissing.length > 0 ? (
+            <>
+              <p className="font-semibold">Fill in the highlighted fields, then press Save</p>
+              <p className="mt-0.5 text-xs">Needed for the invoice: {stillMissing.map((k) => AGREEMENT_FIELD_LABELS[k] ?? k).join(', ')}.</p>
+            </>
+          ) : savedAfterFix ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="font-semibold">The agreement is complete. You can create the invoice now.</p>
+              {inRouter && (
+                <Link to="/docs/invoice" className="inline-flex h-8 items-center rounded-lg bg-emerald-600 px-3 text-xs font-medium text-white hover:bg-emerald-700">
+                  Go to Invoices
+                </Link>
+              )}
+            </div>
+          ) : (
+            <p className="font-semibold">All the needed fields are filled in. Press Save, then create the invoice.</p>
+          )}
+        </div>
+      )}
       {saveError != null && (
         <div className="mx-auto max-w-4xl space-y-2 print:hidden">
           <ApiErrorNotice error={saveError} onReload={() => void reloadEditRecord()} reloading={reloading} />
@@ -466,7 +528,7 @@ function HireAgreementScreen() {
                     <td className="border border-gray-200 px-3 py-1.5">
                       <input
                         type={key === 'hireStartDate' || key === 'hireEndDate' ? 'date' : key === 'quantity' ? 'number' : 'text'}
-                        className="w-full border-b border-gray-300 bg-transparent focus:outline-none print:border-none"
+                        className={cn('w-full border-b border-gray-300 bg-transparent focus:outline-none print:border-none', hl(key))}
                         value={String(f[key] ?? '')}
                         onChange={(e) => setField(key, (key === 'quantity' ? Number(e.target.value) : e.target.value) as any)}
                         placeholder={label}
@@ -498,7 +560,7 @@ function HireAgreementScreen() {
                   <td className="border border-gray-200 px-3 py-1.5 text-right">
                     <input
                       type="number"
-                      className="w-full text-right border-b border-gray-300 bg-transparent focus:outline-none print:border-none"
+                      className={cn('w-full text-right border-b border-gray-300 bg-transparent focus:outline-none print:border-none', hl('monthlyRental'))}
                       value={f.monthlyRental ?? 0}
                       onChange={(e) => setField('monthlyRental', Number(e.target.value))}
                     />
@@ -509,7 +571,7 @@ function HireAgreementScreen() {
                   <td className="border border-gray-200 px-3 py-1.5 text-right">
                     <input
                       type="number"
-                      className="w-full text-right border-b border-gray-300 bg-transparent focus:outline-none print:border-none"
+                      className={cn('w-full text-right border-b border-gray-300 bg-transparent focus:outline-none print:border-none', hl('transportationCharges'))}
                       value={f.transportationCharges ?? 0}
                       onChange={(e) => setField('transportationCharges', Number(e.target.value))}
                     />
@@ -542,7 +604,7 @@ function HireAgreementScreen() {
                       {key === 'paymentMethod' ? (
                         <ValueSelect
                           ariaLabel="Payment Method"
-                          className="h-8 border-0 border-b border-gray-300 rounded-none bg-transparent px-0 shadow-none print:appearance-none"
+                          className={cn('h-8 border-0 border-b border-gray-300 rounded-none bg-transparent px-0 shadow-none print:appearance-none', hl('paymentMethod'))}
                           value={String(f.paymentMethod ?? '')}
                           onChange={(v) => setField('paymentMethod', v)}
                           placeholder="— Select Payment Method —"
@@ -551,7 +613,7 @@ function HireAgreementScreen() {
                       ) : (
                         <input
                           type={key === 'securityDeposit' ? 'number' : 'text'}
-                          className="w-full border-b border-gray-300 bg-transparent focus:outline-none print:border-none"
+                          className={cn('w-full border-b border-gray-300 bg-transparent focus:outline-none print:border-none', hl(key))}
                           value={String(f[key] ?? '')}
                           onChange={(e) => setField(key, (key === 'securityDeposit' ? Number(e.target.value) : e.target.value) as any)}
                         />

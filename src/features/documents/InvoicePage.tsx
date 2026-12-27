@@ -7,6 +7,8 @@ import { StatusBadge } from '@/components/common/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { LoadingState } from '@/components/common/EmptyState';
 import { ApiErrorNotice, ApiSessionGate, describeApiError, errorText } from '@/components/common/ApiStatus';
+import { AgreementIncompleteNotice } from './AgreementIncompleteNotice';
+import { missingAgreementFields } from './agreementGaps';
 import { useCrmData, useSubmission } from '@/hooks/useApiResources';
 import {
   fetchInvoice, useCreateInvoice, useInvoicePermission, useInvoicePrefill, useInvoices, useIssueInvoice, useUpdateInvoice,
@@ -288,6 +290,7 @@ function InvoiceForm({ editing, initialQuotationId, quotations, agreements, onBa
 
   const prefill = useInvoicePrefill(isNew ? quotationId : '', invoiceType);
   const p = isNew ? prefill.data : undefined;
+  const quotationNoOf = (id: string) => quotations.find((q) => q.id === id)?.number;
 
   // A new prefill (quotation or type changed) resets the form to the server's suggestions.
   const prefillKey = p ? `${p.quotationId}|${p.invoiceType}|${p.periodStart}` : '';
@@ -425,7 +428,9 @@ function InvoiceForm({ editing, initialQuotationId, quotations, agreements, onBa
         </div>
       </div>
 
-      {error != null && <ApiErrorNotice className="mx-auto max-w-4xl print:hidden" error={error} onReload={() => void reload()} reloading={reloading} />}
+      {error != null && (missingAgreementFields(error).length > 0 && (current?.quotationId || quotationId)
+        ? <AgreementIncompleteNotice className="mx-auto max-w-4xl print:hidden" quotationId={current?.quotationId || quotationId} quotationNo={quotationNoOf(current?.quotationId || quotationId)} missing={missingAgreementFields(error)} />
+        : <ApiErrorNotice className="mx-auto max-w-4xl print:hidden" error={error} onReload={() => void reload()} reloading={reloading} />)}
 
       {isNew && (
         <div className="mx-auto max-w-4xl space-y-3 rounded-md border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-800 dark:bg-blue-950/40 text-sm print:hidden">
@@ -451,7 +456,9 @@ function InvoiceForm({ editing, initialQuotationId, quotations, agreements, onBa
               </div>
             </fieldset>
           </div>
-          {quotationId && prefill.isError && <ApiErrorNotice error={prefill.error} />}
+          {quotationId && prefill.isError && (missingAgreementFields(prefill.error).length > 0
+            ? <AgreementIncompleteNotice quotationId={quotationId} quotationNo={quotationNoOf(quotationId)} missing={missingAgreementFields(prefill.error)} />
+            : <ApiErrorNotice error={prefill.error} />)}
           {quotationId && prefill.isFetching && <p className="text-xs text-muted-foreground">Loading the agreement and billing period…</p>}
           {p && (
             <div className="grid gap-3 text-xs sm:grid-cols-4">
