@@ -64,6 +64,7 @@ describe('SignupPage', () => {
     type(/^Address/, 'Plot 1');
     type(/^City/, 'Dubai');
     type(/^Company phone/, '+971 4 000 0000');
+    fireEvent.change(screen.getByLabelText(/^Time zone/), { target: { value: 'Asia/Singapore' } });
     fireEvent.click(screen.getByRole('button', { name: /Create company/ }));
 
     await waitFor(() => expect(api.loginWithServer).toHaveBeenCalledWith('owner@abc.test', 'Strong12345'));
@@ -72,7 +73,7 @@ describe('SignupPage', () => {
       displayName: 'ABC', email: 'owner@abc.test',
       company: {
         name: 'ABC Rentals LLC', tradeLicense: 'TL-1', taxRegistrationNo: '100000000000003', address: 'Plot 1', city: 'Dubai',
-        countryCode: 'AE', phone: '+971 4 000 0000', email: 'owner@abc.test',
+        countryCode: 'AE', phone: '+971 4 000 0000', email: 'owner@abc.test', timezone: 'Asia/Singapore',
       },
     });
   });
