@@ -68,6 +68,11 @@ describe('Property 2: Transport form mapping', () => {
       { numRuns: 100 },
     );
   });
+
+  it('normalizes an object whose custom string coercion is invalid', () => {
+    const v = toTransportJobView({ plannerName: { toString: 0 } } as never, { machines: [] });
+    expect(v.ref13?.plannerName).toBe('');
+  });
 });
 
 const valid = (f: unknown) => validateTransportForm(f);

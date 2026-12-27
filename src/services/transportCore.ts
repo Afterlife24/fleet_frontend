@@ -116,7 +116,17 @@ export function mapFormToRecord(
 export const kindOfType = (t: TransportTypeCode): TransportJob['type'] =>
   t === 'D' ? 'Delivery' : t === 'O' ? 'Collection' : 'Transfer';
 
-const str = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v));
+function str(v: unknown): string {
+  if (typeof v === 'string') return v;
+  if (v == null) return '';
+  // Legacy/API data can be malformed. Keep this mapper total even when an object's
+  // custom coercion hooks cannot produce a primitive value.
+  try {
+    return String(v);
+  } catch {
+    return '';
+  }
+}
 
 function scheduledOf(r: Partial<TransportJobRecord>): string {
   const date = str(r.date);
