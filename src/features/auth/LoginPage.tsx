@@ -142,8 +142,8 @@ export function LoginPage() {
           </div>}
           {/* Self sign-up (SaaS): a new company registers itself; staff are added by their company owner. */}
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            New company?{' '}
-            <Link to="/signup" className="font-semibold text-primary hover:underline">Create an account</Link>
+            Don&apos;t have an account?{' '}
+            <Link to="/signup" className="font-semibold text-primary hover:underline">Sign up</Link>
           </p>
         </div>
     </AuthShell>

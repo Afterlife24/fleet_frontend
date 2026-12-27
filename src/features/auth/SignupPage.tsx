@@ -187,7 +187,7 @@ export function SignupPage() {
   return (
     <Shell>
       <div className="mb-5 text-center">
-        <h2 className="text-2xl font-semibold tracking-tight text-foreground">Create your company</h2>
+        <h2 className="text-2xl font-semibold tracking-tight text-foreground">Sign up</h2>
         <p className="mt-1 text-sm text-muted-foreground">You will be the company owner. Free while we are in early access.</p>
       </div>
 
@@ -266,7 +266,7 @@ export function SignupPage() {
               className="flex h-11 items-center justify-center gap-1 rounded-lg border border-input bg-card px-4 text-sm font-medium shadow-sm transition-colors hover:bg-muted disabled:opacity-60">
               <ArrowLeft className="h-4 w-4" /> Back
             </button>
-            <PrimaryButton busy={busy}>{production ? 'Create account' : 'Create company'} <ArrowRight className="h-4 w-4" /></PrimaryButton>
+            <PrimaryButton busy={busy}>Sign up <ArrowRight className="h-4 w-4" /></PrimaryButton>
           </div>
         </form>
       )}
@@ -277,7 +277,7 @@ export function SignupPage() {
             <input id="su-code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
               onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} className={cn(inputClass, 'tracking-[0.4em]')} placeholder="000000" disabled={busy} />
           </Field>
-          <PrimaryButton busy={busy}>Verify and create company <ArrowRight className="h-4 w-4" /></PrimaryButton>
+          <PrimaryButton busy={busy}>Verify and sign up <ArrowRight className="h-4 w-4" /></PrimaryButton>
           <p className="text-center text-xs text-muted-foreground">
             No email? Check spam, or{' '}
             <button type="button" onClick={resend} disabled={busy} className="font-semibold text-primary hover:underline disabled:opacity-60">send a new code</button>.

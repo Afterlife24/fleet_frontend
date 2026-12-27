@@ -54,7 +54,7 @@ describe('SignupPage', () => {
     // The company email defaults to the account email.
     expect((screen.getByLabelText(/^Company email/) as HTMLInputElement).value).toBe('owner@abc.test');
 
-    fireEvent.click(screen.getByRole('button', { name: /Create company/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sign up/ }));
     expect(screen.getByRole('alert').textContent).toMatch(/Fill in every company field/);
     expect(api.devSignup).not.toHaveBeenCalled();
 
@@ -64,7 +64,7 @@ describe('SignupPage', () => {
     type(/^Address/, 'Plot 1');
     type(/^City/, 'Dubai');
     type(/^Company phone/, '+971 4 000 0000');
-    fireEvent.click(screen.getByRole('button', { name: /Create company/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sign up/ }));
 
     await waitFor(() => expect(api.loginWithServer).toHaveBeenCalledWith('owner@abc.test', 'Strong12345'));
     expect(api.devSignup).toHaveBeenCalledWith('owner@abc.test', 'Strong12345');
