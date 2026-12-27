@@ -7,7 +7,7 @@ import {
   CognitoError, cognitoConfig, cognitoConfirmSignUp, cognitoIdToken, cognitoResendCode, cognitoSignUp,
 } from '@/services/api/cognito';
 import { completeSignup, devSignup, type SignupCompany } from '@/services/api/signup';
-import { COUNTRIES, passwordProblem } from '@/constants/companyProfile';
+import { COUNTRIES, passwordProblem, suggestedTimeZone, timeZoneOptions } from '@/constants/companyProfile';
 import { BRAND } from '@/constants/brand';
 import { AuthShell } from './AuthShell';
 import { AUTH_INPUT } from './authStyles';
@@ -22,7 +22,7 @@ type Step = 'account' | 'company' | 'verify';
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const EMPTY_COMPANY: SignupCompany = {
-  name: '', tradeLicense: '', taxRegistrationNo: '', address: '', city: '', countryCode: 'AE', phone: '', email: '',
+  name: '', tradeLicense: '', taxRegistrationNo: '', address: '', city: '', countryCode: 'AE', phone: '', email: '', timezone: suggestedTimeZone(),
 };
 
 const inputClass = `${AUTH_INPUT} disabled:cursor-not-allowed disabled:opacity-60`;
@@ -94,6 +94,7 @@ export function SignupPage() {
     const c = company;
     if (![c.name, c.tradeLicense, c.taxRegistrationNo, c.address, c.city, c.phone].every((v) => v.trim())) return 'Fill in every company field.';
     if (!/^[A-Z]{2}$/.test(c.countryCode)) return 'Choose a country.';
+    if (!c.timezone) return 'Choose a time zone.';
     if (!EMAIL_RE.test(c.email.trim())) return 'Enter a valid company email.';
     return null;
   };
@@ -253,6 +254,11 @@ export function SignupPage() {
               </select>
             </Field>
           </div>
+          <Field label="Time zone" htmlFor="su-timezone" icon={MapPin}>
+            <select id="su-timezone" value={company.timezone} onChange={(e) => setField('timezone', e.target.value)} className={inputClass} disabled={busy}>
+              {timeZoneOptions(company.timezone).map((z) => <option key={z} value={z}>{z}</option>)}
+            </select>
+          </Field>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Company phone" htmlFor="su-phone" icon={Phone}>
               <input id="su-phone" type="tel" autoComplete="tel" value={company.phone} onChange={(e) => setField('phone', e.target.value)} className={inputClass} placeholder="+971 4 000 0000" disabled={busy} />

@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { CompanyProfileWarning } from '@/components/common/CompanyProfileWarning
 import { LoadingState } from '@/components/common/EmptyState';
 import { FormField, FormSection } from '@/components/common/FormLayout';
 import { SELECT_CLASS } from '@/components/common/formClasses';
-import { COUNTRIES } from '@/constants/companyProfile';
+import { COUNTRIES, timeZoneOptions } from '@/constants/companyProfile';
 import { useCompanyProfile, useUpdateCompanyProfile } from '@/hooks/useApiResources';
 import type { CompanyDto } from '@/types/api';
 import { toastSuccess } from '@/lib/toast-helper';
@@ -76,12 +76,12 @@ export function SettingsPage() {
   );
 }
 
-type ProfileForm = Record<'name' | 'tradeLicense' | 'taxRegistrationNo' | 'address' | 'city' | 'countryCode' | 'phone' | 'email', string>;
+type ProfileForm = Record<'name' | 'tradeLicense' | 'taxRegistrationNo' | 'address' | 'city' | 'countryCode' | 'phone' | 'email' | 'timezone', string>;
 
 const formOf = (c: CompanyDto): ProfileForm => ({
   name: c.name, tradeLicense: c.tradeLicense ?? '', taxRegistrationNo: c.taxRegistrationNo ?? '',
   address: c.address.trim().toLowerCase() === 'not set' ? '' : c.address, city: c.city ?? '', countryCode: c.countryCode ?? '',
-  phone: c.phone ?? '', email: c.email ?? '',
+  phone: c.phone ?? '', email: c.email ?? '', timezone: c.timezone,
 });
 
 /** Company profile, read from and saved to the server (`/company`). These details are printed on quotations. */
@@ -121,7 +121,7 @@ function ProfileEditor({ company, canEdit }: { company: CompanyDto; canEdit: boo
         patch: {
           name: form.name.trim(), tradeLicense: form.tradeLicense.trim() || null, taxRegistrationNo: form.taxRegistrationNo.trim() || null,
           address: form.address.trim(), city: form.city.trim() || null, countryCode: form.countryCode || null,
-          phone: form.phone.trim() || null, email: form.email.trim() || null,
+          phone: form.phone.trim() || null, email: form.email.trim() || null, timezone: form.timezone,
         },
       });
       toastSuccess('Company profile saved');
@@ -161,6 +161,11 @@ function ProfileEditor({ company, canEdit }: { company: CompanyDto; canEdit: boo
           <select id="cp-countryCode" value={form.countryCode} onChange={(e) => set('countryCode', e.target.value)} disabled={!canEdit} className={SELECT_CLASS}>
             <option value="">Select a country</option>
             {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+          </select>
+        </FormField>
+        <FormField label="Time zone" htmlFor="cp-timezone" required hint="Dates on invoices, agreements and reports (such as today's date) follow this zone, whatever device is used.">
+          <select id="cp-timezone" value={form.timezone} onChange={(e) => set('timezone', e.target.value)} disabled={!canEdit} className={SELECT_CLASS}>
+            {timeZoneOptions(form.timezone).map((z) => <option key={z} value={z}>{z}</option>)}
           </select>
         </FormField>
       </FormSection>

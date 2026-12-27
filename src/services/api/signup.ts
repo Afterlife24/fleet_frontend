@@ -12,6 +12,8 @@ export interface SignupCompany {
   countryCode: string;
   phone: string;
   email: string;
+  /** IANA time zone of the company, e.g. Asia/Dubai. Business dates follow it. */
+  timezone: string;
 }
 
 export interface SignupCompleteBody {

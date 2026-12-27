@@ -31,3 +31,20 @@ export function passwordProblem(p: string): string | null {
   if (!/[A-Z]/.test(p) || !/[a-z]/.test(p) || !/[0-9]/.test(p)) return 'Use an uppercase letter, a lowercase letter and a number';
   return null;
 }
+
+/** All IANA time zones the browser knows (e.g. Asia/Dubai), with include added when the browser lacks it. */
+export function timeZoneOptions(include?: string): string[] {
+  const all = (Intl as unknown as { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf?.('timeZone') ?? [];
+  const list = all.includes('UTC') ? [...all] : ['UTC', ...all];
+  if (include && !list.includes(include)) list.unshift(include);
+  return list;
+}
+
+/** The browser's zone, used only as the starting suggestion on sign-up. Falls back to Asia/Dubai. */
+export function suggestedTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Dubai';
+  } catch {
+    return 'Asia/Dubai';
+  }
+}
