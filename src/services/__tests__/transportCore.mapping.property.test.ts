@@ -68,6 +68,13 @@ describe('Property 2: Transport form mapping', () => {
       { numRuns: 100 },
     );
   });
+  it('toTransportJobView survives values that cannot be turned into text (the CI counterexamples)', () => {
+    for (const bad of [{ toString: 0 }, { toString: [] }, Object.create(null)]) {
+      const v = toTransportJobView({ plannerName: bad, fleet: bad, to: bad } as never, { machines: [] });
+      expect(v.destination).toBe('');
+      expect(v.assetNumber).toBe('');
+    }
+  });
 });
 
 const valid = (f: unknown) => validateTransportForm(f);

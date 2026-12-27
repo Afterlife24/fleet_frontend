@@ -116,7 +116,16 @@ export function mapFormToRecord(
 export const kindOfType = (t: TransportTypeCode): TransportJob['type'] =>
   t === 'D' ? 'Delivery' : t === 'O' ? 'Collection' : 'Transfer';
 
-const str = (v: unknown): string => (typeof v === 'string' ? v : v == null ? '' : String(v));
+/** Text of any value; '' for null/undefined and for odd objects that can't be turned into text (never throws). */
+const str = (v: unknown): string => {
+  if (typeof v === 'string') return v;
+  if (v == null) return '';
+  try {
+    return String(v);
+  } catch {
+    return '';
+  }
+};
 
 function scheduledOf(r: Partial<TransportJobRecord>): string {
   const date = str(r.date);
