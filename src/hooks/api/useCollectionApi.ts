@@ -168,6 +168,12 @@ export function useBookingsInvoices(bookings: BookingDto[]) {
       void qc.invalidateQueries({ queryKey: docKeys.all(scope) });
       transport.jobs();
     },
+    /** A pickup also changes the machine (Transport). */
+    pickup: () => {
+      void qc.invalidateQueries({ queryKey: docKeys.all(scope) });
+      transport.jobs();
+      void qc.invalidateQueries({ queryKey: ['machines'] });
+    },
   };
 }
 
@@ -201,10 +207,18 @@ export function useMarkPickedUp() {
   const inv = useInvalidateCollection();
   return useMutation({
     mutationFn: ({ id, rowVersion }: { id: string; rowVersion: number }) => collectionApi.markPickedUp(id, rowVersion),
-    onSuccess: inv.withJobs,
+    onSuccess: inv.pickup,
   });
 }
 
+/** Scans the QR printed on a collection note at the customer site (same effect as Mark Picked Up). */
+export function useConfirmCollectionScan() {
+  const inv = useInvalidateCollection();
+  return useMutation({
+    mutationFn: (payload: string) => collectionApi.confirmScan(payload),
+    onSuccess: inv.pickup,
+  });
+}
 export function useCancelCollection() {
   const inv = useInvalidateCollection();
   return useMutation({

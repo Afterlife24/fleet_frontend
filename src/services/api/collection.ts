@@ -10,6 +10,11 @@ export interface CollectionNoteDto {
   scheduledCollectionAt: string | null; pickedUpAt: string | null; collectedMovementId: string | null;
   collectedAt: string | null; closedAt: string | null; remarks: string | null; createdAt: string; updatedAt: string;
   rowVersion: number;
+  /** Who marked it Picked Up and how: QR_SCAN (the QR printed on the note, scanned at the site) or MANUAL ("Mark Picked Up"). */
+  pickedUpByName?: string | null;
+  pickupMethod?: 'QR_SCAN' | 'MANUAL' | null;
+  /** Text of the QR printed on the collection note (`AXLEOPS-CN:<org>:<note>:<number>:<fleetNo>`). */
+  qrPayload?: string;
 }
 export interface CollectionMqdReportDto {
   id: string; number: string; bookingId: string; collectionNoteId: string; phase: string; reportDate: string;
@@ -55,6 +60,9 @@ export const collectionApi = {
   /** Records the truck pickup only; it is not a gate receipt and does not stop billing. */
   markPickedUp: (id: string, rowVersion: number, opts: Opts = {}) =>
     apiRequest<CollectionBundleDto>(`/collection-notes/${encodeURIComponent(id)}/picked-up`, { method: 'POST', body: {}, rowVersion, ...opts }),
+  /** The QR printed on the collection note, scanned at the customer site: Picked Up, and the machine shows Transport. */
+  confirmScan: (payload: string, opts: Opts = {}) =>
+    apiRequest<CollectionBundleDto>('/collection-notes/confirm-scan', { method: 'POST', body: { payload }, ...opts }),
   cancel: (id: string, rowVersion: number, reason: string, opts: Opts = {}) =>
     apiRequest<CollectionBundleDto>(`/collection-notes/${encodeURIComponent(id)}/cancel`, { method: 'POST', body: { reason }, rowVersion, ...opts }),
 };

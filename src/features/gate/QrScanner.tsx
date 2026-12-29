@@ -136,7 +136,7 @@ export function QrScanner({ active, onDecode, onError }: QrScannerProps) {
 
   return (
     <div className="space-y-2">
-      <div className="relative overflow-hidden rounded-lg border bg-black aspect-video">
+      <div className="relative max-h-[40vh] overflow-hidden rounded-lg border bg-black aspect-video">
         <video
           ref={videoRef}
           playsInline

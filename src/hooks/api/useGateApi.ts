@@ -306,6 +306,15 @@ export function useInspectionEvidence(id: string | null) {
   });
 }
 
+/** The inspection team scans the machine QR: the inspection is done and the machine Available (see the server rules). */
+export function useCompleteInspectionScan() {
+  const inv = useInvalidateGate();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ payload, notes }: { payload: string; notes?: string | null }) => inspectionsApi.completeScan(payload, notes),
+    onSuccess: () => { inv.inspections(); void qc.invalidateQueries({ queryKey: ['machines'] }); },
+  });
+}
 export function useSaveInspectionResults() {
   const inv = useInvalidateGate();
   return useMutation({

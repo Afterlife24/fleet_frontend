@@ -66,6 +66,11 @@ export interface CollectionNote extends DocBase {
   collectedAt?: string;
   scheduledCollectionAt?: string;
   pickedUpAt?: string;
+  /** Who marked it Picked Up, and how (QR scan at the site or "Mark Picked Up"). */
+  pickedUpByName?: string;
+  pickupMethod?: 'QR_SCAN' | 'MANUAL';
+  /** Text of the QR printed on the collection note PDF (from the server). */
+  qrPayload?: string;
   relatedInvoiceId?: string;
 }
 

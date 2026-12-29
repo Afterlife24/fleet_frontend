@@ -52,8 +52,13 @@ function referenceRows(r: ReferenceFields): { heading: string; rows: [string, st
   ];
 }
 
+/** Printed under the collection note QR: the same code is scanned at the customer site and at the gate. */
+export const COLLECTION_QR_CAPTION = 'Scan at pickup and at Gate IN';
+
 export function collectionNoteContent(cn: CollectionNote): PdfContent {
-  const qr = buildQrPayload({
+  // The note's own QR (from the server) when known; older notes without one fall back to the machine QR.
+  const noteQr = cn.qrPayload?.trim();
+  const qr = noteQr || buildQrPayload({
     id: cn.machineId,
     orgId: cn.orgId,
     fleetNo: cn.fleetNo,
@@ -77,7 +82,7 @@ export function collectionNoteContent(cn: CollectionNote): PdfContent {
       ...referenceRows(cn),
     ],
     qr,
-    qrCaption: dash(cn.fleetNo),
+    qrCaption: noteQr ? COLLECTION_QR_CAPTION : dash(cn.fleetNo),
     signatures: ['Driver Signature', 'Customer Signature', 'Authorised Signatory'],
   };
 }
@@ -284,7 +289,8 @@ export async function renderPdf(content: PdfContent): Promise<Blob> {
 
 export async function collectionNotePdf(cn: CollectionNote, machine?: MachineLite): Promise<Blob> {
   const content = collectionNoteContent(cn);
-  if (machine) content.qr = buildQrPayload(machine);
+  // The machine QR is only the fallback for notes that have no QR of their own.
+  if (machine && !cn.qrPayload?.trim()) content.qr = buildQrPayload(machine);
   return renderPdf(content);
 }
 

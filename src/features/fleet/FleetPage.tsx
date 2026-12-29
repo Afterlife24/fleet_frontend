@@ -5,7 +5,7 @@ import { DataTable, type Column, type QuickFilter } from '@/components/tables/Da
 import { RecordHeader } from '@/components/common/RecordHeader';
 import { useOpenOnParam } from '@/lib/useOpenOnParam';
 import { SlideOver } from '@/components/common/SlideOver';
-import { StatusBadge } from '@/components/common/StatusBadge';
+import { StatusBadge, statusLabel } from '@/components/common/StatusBadge';
 import { TPCBadge } from '@/components/common/TPCBadge';
 import { getTPCStatus } from '@/constants/tpcStatus';
 import { InfoGrid, InfoRow, SectionTitle } from '@/components/common/InfoGrid';
@@ -55,6 +55,8 @@ const FLEET_QUICK_FILTERS: QuickFilter<Machine>[] = [
   { label: 'Available', test: (m) => m.status === 'Available' },
   { label: 'On hire', test: (m) => m.status === 'On Hire' },
   { label: 'In workshop / repair', test: (m) => REPAIR_STATUSES.includes(m.status) },
+  // After Gate IN the machine is 'PHI' until its return inspection is done.
+  { label: 'In inspection', test: (m) => m.status === 'PHI' },
   { label: 'TPC expiring 30 days', test: (m) => !!m.tpcExpiryDate && daysUntil(m.tpcExpiryDate) <= 30 },
 ];
 
@@ -545,7 +547,7 @@ function MachineStatusPanel({ machine }: { machine: Machine }) {
           aria-label="New status" className="h-9 rounded-lg border border-input bg-card hover:border-muted-foreground/40 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-4 focus-visible:ring-primary/15 px-3 text-sm"
           value={status} onChange={(e) => setLocalStatus(e.target.value)}
         >
-          {OPERATIONAL_STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
+          {OPERATIONAL_STATUSES.map((st) => <option key={st} value={st}>{statusLabel(st)}</option>)}
         </select>
         <input
           aria-label="Reason" placeholder="Reason" value={reason} onChange={(e) => setReason(e.target.value)}

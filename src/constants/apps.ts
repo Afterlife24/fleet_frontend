@@ -1,7 +1,7 @@
 import {
   Forklift, ArrowRightLeft, CalendarDays, Wrench, Truck as TruckIcon,
   ScanLine, ClipboardCheck, BarChart3, Building2, Gauge,
-  FileText, AlertTriangle, ShieldCheck, PackageCheck, KanbanSquare,
+  FileText, AlertTriangle, PackageCheck, KanbanSquare,
   Map as MapIcon, Route as RouteIcon, TrendingUp,
   FileSignature, ShoppingCart, Send, Undo2, Receipt, FileSpreadsheet, BadgeDollarSign,
   Users2, Handshake, Boxes,
@@ -120,14 +120,10 @@ export const APPS: AppDef[] = [
 
   // â”€â”€ Inspections apps (each standalone) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   {
-    id: 'phi', name: 'PHI Inspection', summary: 'Post-hire inspections',
+    // Id kept as 'phi' so companies that installed the old PHI Inspection app keep it.
+    id: 'phi', name: 'Inspection', summary: 'Check returned machines: clean, repair, add notes, then scan the machine QR',
     icon: ClipboardCheck, category: 'Inspections', color: '#06b6d4', depends: ['fleet'],
-    paths: ['/inspections/phi'], labels: ['PHI Inspection'],
-  },
-  {
-    id: 'pdi', name: 'PDI Inspection', summary: 'Pre-despatch inspections',
-    icon: ShieldCheck, category: 'Inspections', color: '#0ea5e9', depends: ['fleet'],
-    paths: ['/inspections/pdi'], labels: ['PDI Inspection'],
+    paths: ['/inspections'], labels: ['Inspection'],
   },
   {
     id: 'mandatory_checks', name: 'Mandatory Checks', summary: 'Mechanic mandatory checks',

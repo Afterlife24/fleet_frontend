@@ -5,6 +5,7 @@ import { LoadingState } from '@/components/common/EmptyState';
 import { useAuthStore } from '@/store/authStore';
 import { useOrgStore } from '@/store/orgStore';
 import { appForPath, landingPathForActiveApps } from '@/constants/apps';
+import { INSPECTION_PATH, OLD_INSPECTION_PATHS } from '@/features/inspections/inspectionRoutes';
 
 // Lazy load pages
 const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage').then(m => ({ default: m.DashboardPage })));
@@ -22,7 +23,7 @@ const SalesPortalPage = lazy(() => import('@/features/sales/SalesPortalPage').th
 const CrossHirePage = lazy(() => import('@/features/crosshire/CrossHirePage').then(m => ({ default: m.CrossHirePage })));
 const TransportPage = lazy(() => import('@/features/transport/TransportPage').then(m => ({ default: m.TransportPage })));
 const GatePage = lazy(() => import('@/features/gate/GatePage').then(m => ({ default: m.GatePage })));
-const InspectionPage = lazy(() => import('@/features/inspections/InspectionPage').then(m => ({ default: m.InspectionPage })));
+const ReturnInspectionsPage = lazy(() => import('@/features/inspections/ReturnInspectionsPage').then(m => ({ default: m.ReturnInspectionsPage })));
 const JobCardsPage = lazy(() => import('@/features/workshop/JobCardsPage').then(m => ({ default: m.JobCardsPage })));
 const MandatoryChecksPage = lazy(() => import('@/features/inspections/MandatoryChecksPage').then(m => ({ default: m.MandatoryChecksPage })));
 const MQDPage = lazy(() => import('@/features/inspections/MQDPage').then(m => ({ default: m.MQDPage })));
@@ -146,8 +147,8 @@ export function AppRouter() {
           <Route path="/trucks" element={<AppGuard><Suspense fallback={<LoadingState />}><TruckTrackingPage /></Suspense></AppGuard>} />
           <Route path="/transport" element={<AppGuard><Suspense fallback={<LoadingState />}><TransportPage /></Suspense></AppGuard>} />
           <Route path="/gate" element={<AppGuard><Suspense fallback={<LoadingState />}><GatePage /></Suspense></AppGuard>} />
-          <Route path="/inspections/phi" element={<AppGuard><Suspense fallback={<LoadingState />}><InspectionPage type="PHI" /></Suspense></AppGuard>} />
-          <Route path="/inspections/pdi" element={<AppGuard><Suspense fallback={<LoadingState />}><InspectionPage type="PDI" /></Suspense></AppGuard>} />
+          <Route path={INSPECTION_PATH} element={<AppGuard><Suspense fallback={<LoadingState />}><ReturnInspectionsPage /></Suspense></AppGuard>} />
+          {OLD_INSPECTION_PATHS.map((p) => <Route key={p} path={p} element={<Navigate to={INSPECTION_PATH} replace />} />)}
           <Route path="/job-cards" element={<AppGuard><Suspense fallback={<LoadingState />}><JobCardsPage /></Suspense></AppGuard>} />
           <Route path="/mandatory-checks" element={<AppGuard><Suspense fallback={<LoadingState />}><MandatoryChecksPage /></Suspense></AppGuard>} />
           <Route path="/mqd" element={<AppGuard><Suspense fallback={<LoadingState />}><MQDPage /></Suspense></AppGuard>} />

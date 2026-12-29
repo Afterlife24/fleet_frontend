@@ -17,7 +17,6 @@ import { cn } from '@/lib/utils';
 import { PHIInspectionDialog } from './PHIInspectionDialog';
 import { PDIInspectionDialog } from './PDIInspectionDialog';
 import { MandatoryChecksDialog } from './MandatoryChecksDialog';
-import { ReturnIntakeSection } from './ReturnIntakeSection';
 import {
   Plus, ClipboardCheck, Camera, CheckCircle2, XCircle, MinusCircle,
   Clock, AlertTriangle, FileCheck, PenLine,
@@ -129,7 +128,6 @@ export function InspectionPage({ type }: { type: InspectionType }) {
         <Card className="p-3"><p className="text-xs text-muted-foreground">Awaiting</p><p className="mt-0.5 text-lg font-semibold text-amber-600 dark:text-amber-400">{stats.awaiting}</p></Card>
       </div>
 
-      {type === 'PHI' && <ReturnIntakeSection />}
 
       <DataTable
         columns={columns}

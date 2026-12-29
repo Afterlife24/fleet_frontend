@@ -75,6 +75,9 @@ export function collectionNoteFromDto(dto: CollectionNoteDto, ctx: DocMapContext
     collectedAt: dto.collectedAt ?? undefined,
     scheduledCollectionAt: dto.scheduledCollectionAt ?? undefined,
     pickedUpAt: dto.pickedUpAt ?? undefined,
+    pickedUpByName: dto.pickedUpByName ?? undefined,
+    pickupMethod: dto.pickupMethod ?? undefined,
+    qrPayload: dto.qrPayload,
     relatedInvoiceId: dto.relatedInvoiceId ?? undefined,
   };
 }

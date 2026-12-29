@@ -57,9 +57,9 @@ export interface NavGroup {
 const flowSections: { label: string; step?: number; hint: string; paths: string[] }[] = [
   { label: 'Home', hint: 'Overview', paths: ['/'] },
   { label: 'Sell', step: 1, hint: 'Customer, pipeline, quotation and the customer LPO', paths: ['/customer-ani', '/crm', '/crm/won', '/docs/quotation', '/docs/lpo'] },
-  { label: 'Deliver', step: 2, hint: 'Plan the booking, check the machine, transport it out and deliver', paths: ['/planner', '/inspections/pdi', '/transport', '/gate', '/docs/delivery-note'] },
+  { label: 'Deliver', step: 2, hint: 'Plan the booking, check the machine, transport it out and deliver', paths: ['/planner', '/transport', '/gate', '/docs/delivery-note'] },
   { label: 'On hire', step: 3, hint: 'Machine at the customer site: condition record, checks and breakdowns', paths: ['/mqd', '/mandatory-checks', '/breakdowns', '/cross-hire', '/tracking', '/trucks', '/board', '/map'] },
-  { label: 'Return', step: 4, hint: 'Collect the machine and inspect it back in the yard', paths: ['/docs/collection-note', '/inspections/phi'] },
+  { label: 'Return', step: 4, hint: 'Collect the machine and inspect it back in the yard', paths: ['/docs/collection-note', '/inspections'] },
   { label: 'Bill', step: 5, hint: 'Invoice, statement of account and payments', paths: ['/docs/invoice', '/docs/soa', '/docs/payment-receipt'] },
   { label: 'Fleet', hint: 'Machines, models and the workshop', paths: ['/fleet', '/models', '/workshop', '/job-cards'] },
   { label: 'Insights', hint: 'Reports and performance', paths: ['/overview', '/reports', '/reports/tripbase', '/sales-portal', '/statistics', '/six-sigma'] },

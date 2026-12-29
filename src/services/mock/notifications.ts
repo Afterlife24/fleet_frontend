@@ -6,7 +6,7 @@ import { getTPCStatus } from '@/constants/tpcStatus';
 
 const TEMPLATES: { title: string; message: string; type: NotificationType; category: NotificationCategory }[] = [
   { title: 'Critical Breakdown Reported', message: 'Genie S-85 XC at Dubai Marina site has suffered a hydraulic failure. Technician dispatch required.', type: 'error', category: 'Breakdown' },
-  { title: 'PHI Inspection Due', message: '12 machines are due for Pre-Hire Inspection within 48 hours.', type: 'warning', category: 'Inspection' },
+  { title: 'Inspection Due', message: '12 returned machines are waiting for inspection.', type: 'warning', category: 'Inspection' },
   { title: 'Booking Confirmed', message: 'Booking BK-2025-0018 has been approved for Arabtec Construction LLC.', type: 'success', category: 'Booking' },
   { title: 'Parts Delivery Delayed', message: 'Hydraulic seal kit for WJ-2025-0007 delayed by supplier. New ETA: 3 days.', type: 'warning', category: 'Workshop' },
   { title: 'Transport Completed', message: 'TR-2025-0012 delivery to Abu Dhabi site completed successfully.', type: 'success', category: 'Transport' },
@@ -14,7 +14,7 @@ const TEMPLATES: { title: string; message: string; type: NotificationType; categ
   { title: 'New Damage Claim', message: 'Damage claim filed for boom scratch on JA-AUH-1015 during customer hire.', type: 'warning', category: 'Breakdown' },
   { title: 'Workshop Bay Available', message: 'Bay DXB-A2 is now available after WJ-2025-0003 completion.', type: 'info', category: 'Workshop' },
   { title: 'Telematics Alert', message: 'Battery voltage low on Genie GS-3246 at Sharjah yard. Charging required.', type: 'warning', category: 'System' },
-  { title: 'PDI Inspection Passed', message: 'Skyjack SJ6826RT passed PDI with all checks green. Ready for dispatch.', type: 'success', category: 'Inspection' },
+  { title: 'Inspection Done', message: 'Skyjack SJ6826RT inspection done. The machine is Available.', type: 'success', category: 'Inspection' },
   { title: 'License Expiry Warning', message: 'Driver Pat Cummins license expires in 15 days. Renewal required.', type: 'warning', category: 'Compliance' },
   { title: 'Weekly Report Generated', message: 'Fleet utilization report for Week 31 is ready to download.', type: 'info', category: 'System' },
   { title: 'Branch Transfer Completed', message: '2 machines successfully transferred from Dubai to Abu Dhabi branch.', type: 'success', category: 'Transport' },
@@ -27,7 +27,7 @@ const baseNotifications: AppNotification[] = TEMPLATES.map((t, i) => ({
   ...t,
   read: i < 3 ? false : randInt(0, 1) === 1,
   priority: t.type === 'error' ? 'High' : pick(['Low', 'Normal', 'Normal', 'High']),
-  actionUrl: pick(['/breakdowns', '/inspections/phi', '/planner', '/workshop', '/transport', '/reports', '/fleet']),
+  actionUrl: pick(['/breakdowns', '/inspections', '/planner', '/workshop', '/transport', '/reports', '/fleet']),
   relatedId: randId(),
 }));
 

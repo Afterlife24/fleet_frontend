@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, CircleDashed, ExternalLink, Plus } from 'lucide-react';
+import { CheckCircle2, CircleDashed, ExternalLink, Plus, QrCode } from 'lucide-react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { SlideOver } from '@/components/common/SlideOver';
 import { LoadingState } from '@/components/common/EmptyState';
@@ -10,6 +10,7 @@ import { useOpenOnParam } from '@/lib/useOpenOnParam';
 import { Button } from '@/components/ui/button';
 import { CollectionDetail } from '@/features/collection/CollectionDetail';
 import { InitiateDialog } from '@/features/collection/InitiateDialog';
+import { ScanPickupDialog } from '@/features/collection/ScanPickupDialog';
 import { useCollectionNotes, useMqdReports } from '@/hooks/api/useCollectionApi';
 import { collectionMqdFor, mqdLink } from '@/features/collection/collectionMqd';
 import type { InitiateResult } from '@/services/collectionDocs';
@@ -54,6 +55,7 @@ function CollectionNotes() {
   const stateBookingId = (location.state as { bookingId?: string } | null)?.bookingId;
   const [selectedId, setSelectedId] = useState<string | null>(params.get('id'));
   const [dialogOpen, setDialogOpen] = useState(!!stateMachineId || !!stateBookingId);
+  const [scanOpen, setScanOpen] = useState(false);
   const [preselectMachine, setPreselectMachine] = useState<string | undefined>(stateMachineId);
   const [preselectBooking, setPreselectBooking] = useState<string | undefined>(stateBookingId);
 
@@ -155,15 +157,21 @@ function CollectionNotes() {
         title="Collection Notes"
         description="Off-hire and collection documents"
         actions={
-          <Button
-            onClick={() => {
-              setPreselectMachine(undefined);
-              setPreselectBooking(undefined);
-              setDialogOpen(true);
-            }}
-          >
-            <Plus className="mr-1 h-4 w-4" /> Initiate Off-Hire / Collection
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" className="max-sm:h-11" onClick={() => setScanOpen(true)}>
+              <QrCode className="mr-1.5 h-4 w-4" />Scan to confirm
+            </Button>
+            <Button
+              className="max-sm:h-11"
+              onClick={() => {
+                setPreselectMachine(undefined);
+                setPreselectBooking(undefined);
+                setDialogOpen(true);
+              }}
+            >
+              <Plus className="mr-1 h-4 w-4" /> Initiate Off-Hire / Collection
+            </Button>
+          </div>
         }
       />
       <DataTable
@@ -186,6 +194,8 @@ function CollectionNotes() {
       >
         {selectedId && <CollectionDetail noteId={selectedId} onClose={close} />}
       </SlideOver>
+      {/* Mounted only while open: the scan hook is not needed (or loaded) until the user starts a scan. */}
+      {scanOpen && <ScanPickupDialog open onClose={() => setScanOpen(false)} notes={notes} />}
       <InitiateDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}

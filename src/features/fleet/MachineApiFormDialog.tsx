@@ -8,6 +8,7 @@ import { ApiErrorNotice, describeApiError } from '@/components/common/ApiStatus'
 import { FormField, FormSection, FormSteps } from '@/components/common/FormLayout';
 import { useFormShortcuts } from '@/lib/useFormShortcuts';
 import { SELECT_CLASS, invalid } from '@/components/common/formClasses';
+import { statusLabel } from '@/components/common/StatusBadge';
 import {
   useApiBranches, useCreateMachine, useMachineModels, useSubmission, useUpdateMachine,
 } from '@/hooks/useApiResources';
@@ -228,7 +229,7 @@ export function MachineApiFormDialog({ open, onClose, machine }: Props) {
             ))}
             {text('currentLocation', 'text', { placeholder: 'Yard, site or bay' })}
             {text('hoursOperated', 'number', { placeholder: '0' })}
-            {!isEdit && select('operationalStatus', CREATE_STATUSES.map((s) => <option key={s} value={s}>{s}</option>))}
+            {!isEdit && select('operationalStatus', CREATE_STATUSES.map((s) => <option key={s} value={s}>{statusLabel(s)}</option>))}
             {isEdit && (
               <p className="text-xs text-muted-foreground sm:col-span-full">
                 Allocated, On Hire and Transport are set by bookings and transport jobs; use the status action in the machine panel for manual overrides.

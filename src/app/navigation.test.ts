@@ -10,9 +10,15 @@ describe('sidebar follows the rental flow', () => {
   it('lists the pages of a step in the order the work happens', () => {
     const labels = (name: string) => navGroups.find((g) => g.label === name)!.items.map((i) => i.label);
     expect(labels('Sell')).toEqual(['Customer', 'CRM Pipeline', 'Won Quotations', 'Quotation / Hire Agreement', 'LPO']);
-    expect(labels('Deliver').slice(0, 5)).toEqual(['Planner', 'PDI Inspection', 'Transport', 'Gate Operations', 'Delivery Notes']);
-    expect(labels('Return')).toEqual(['Collection Notes', 'PHI Inspection']);
+    expect(labels('Deliver').slice(0, 4)).toEqual(['Planner', 'Transport', 'Gate Operations', 'Delivery Notes']);
+    expect(labels('Return')).toEqual(['Collection Notes', 'Inspection']);
+    expect(navGroups.find((g) => g.label === 'Return')!.items.map((i) => i.path)).toContain('/inspections');
     expect(labels('Bill')).toEqual(['Invoices', 'Statement of Account', 'Payment Receipts']);
+  });
+  it('has no PDI page and no old inspection paths', () => {
+    expect(navItems.some((i) => /PDI|PHI/.test(i.label))).toBe(false);
+    expect(navItems.map((i) => i.path)).not.toContain('/inspections/phi');
+    expect(navItems.map((i) => i.path)).not.toContain('/inspections/pdi');
   });
   it('places every page exactly once', () => {
     const placed = navGroups.flatMap((g) => g.items.map((i) => i.path));

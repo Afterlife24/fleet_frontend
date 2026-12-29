@@ -1,14 +1,29 @@
 import { cn } from '@/lib/utils';
 import { getStatusColor } from '@/utils/statusColors';
 
+/**
+ * Display text for status values whose stored value is not what users should read.
+ * 'PHI' is the machine status after Gate IN until its return inspection is done.
+ */
+export const STATUS_DISPLAY_LABELS: Readonly<Record<string, string>> = {
+  PHI: 'Inspection',
+};
+
+/** The text shown for a status value (the value itself unless it has a display label). */
+export function statusLabel(status: string): string {
+  return STATUS_DISPLAY_LABELS[status] ?? status;
+}
+
 interface StatusBadgeProps {
   status: string;
   size?: 'sm' | 'md';
   dot?: boolean;
   className?: string;
+  /** Overrides the shown text; the colour always follows `status`. */
+  label?: string;
 }
 
-export function StatusBadge({ status, size = 'md', dot = true, className }: StatusBadgeProps) {
+export function StatusBadge({ status, size = 'md', dot = true, className, label }: StatusBadgeProps) {
   const c = getStatusColor(status);
   return (
     <span
@@ -22,7 +37,7 @@ export function StatusBadge({ status, size = 'md', dot = true, className }: Stat
       )}
     >
       {dot && <span className={cn('h-1.5 w-1.5 rounded-full', c.dot)} />}
-      {status}
+      {label ?? statusLabel(status)}
     </span>
   );
 }

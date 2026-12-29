@@ -114,7 +114,8 @@ export interface GateCollectionNoteDto {
 }
 
 export interface ResolveQrDto {
-  kind: 'FLEET' | 'GATE_PASS';
+  /** FLEET: the QR on the machine. GATE_PASS: a printed pass. COLLECTION_NOTE (Gate IN) / DELIVERY_NOTE (Gate OUT): a note's QR. */
+  kind: 'FLEET' | 'GATE_PASS' | 'COLLECTION_NOTE' | 'DELIVERY_NOTE';
   machine: GateMachineDto;
   pass: GatePassDto | null;
   openPasses: GatePassDto[];
@@ -122,6 +123,8 @@ export interface ResolveQrDto {
   candidateCollectionNote: GateCollectionNoteDto | null;
   /** True when no single return candidate exists; the operator must pick the booking. */
   manualSelectionRequired: boolean;
+  /** IN for a collection note QR, OUT for a delivery note QR, null otherwise. */
+  suggestedDirection?: 'IN' | 'OUT' | null;
 }
 
 export interface GateCompleteDto {
@@ -200,6 +203,11 @@ export interface ReleaseHoldResultDto {
   machine: { id: string; readinessStatus: string; released: boolean; blockers: string[] };
 }
 
+/** `POST /inspections/complete-scan`: the inspection team scans the machine QR when it is cleaned and repaired. */
+export interface CompleteInspectionScanDto {
+  inspection: InspectionDto;
+  machine: { id: string; fleetNo: string; operationalStatus: string; readinessStatus: string };
+}
 const passPath = (id: string) => `/gate-passes/${encodeURIComponent(id)}`;
 const inspectionPath = (id: string) => `/inspections/${encodeURIComponent(id)}`;
 
@@ -232,6 +240,11 @@ export const inspectionsApi = {
     apiRequest<InspectionDto>(inspectionPath(id), { method: 'PATCH', body: patch, rowVersion, ...opts }),
   submit: (id: string, rowVersion: number, opts: Opts = {}) =>
     apiRequest<InspectionDto>(`${inspectionPath(id)}/submit`, { method: 'POST', body: {}, rowVersion, ...opts }),
+  /** Finishes the machine's waiting return inspection (notes only). Refused until the hire's MQD is complete. */
+  completeScan: (payload: string, notes?: string | null, opts: Opts = {}) =>
+    apiRequest<CompleteInspectionScanDto>('/inspections/complete-scan', {
+      method: 'POST', body: notes === undefined ? { payload } : { payload, notes }, ...opts,
+    }),
   releaseHold: (id: string, rowVersion: number, body: { reason: string; evidenceReviewed?: boolean }, opts: Opts = {}) =>
     apiRequest<ReleaseHoldResultDto>(`${inspectionPath(id)}/release-hold`, { method: 'POST', body, rowVersion, ...opts }),
 };

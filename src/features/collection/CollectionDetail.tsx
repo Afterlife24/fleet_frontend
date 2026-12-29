@@ -55,6 +55,19 @@ function machineOf(n: CollectionNote): MachineLite {
 
 const EDITABLE = new Set(['Draft', 'Scheduled', 'Picked Up']);
 
+const formatStamp = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+};
+
+/** "Picked up <time> by <name> (QR scan)"; the name and method are left out when the server does not know them. */
+export function pickupText(n: Pick<CollectionNote, 'pickedUpAt' | 'pickedUpByName' | 'pickupMethod'>): string {
+  if (!n.pickedUpAt) return '';
+  const by = n.pickedUpByName ? ` by ${n.pickedUpByName}` : '';
+  const how = n.pickupMethod === 'QR_SCAN' ? ' (QR scan)' : n.pickupMethod === 'MANUAL' ? ' (marked as picked up)' : '';
+  return `Picked up ${formatStamp(n.pickedUpAt)}${by}${how}`;
+}
+
 export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
   const notesQuery = useCollectionNotes();
   const note = notesQuery.data?.find((n) => n.id === noteId);
@@ -274,7 +287,7 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
             Picked Up records the truck pickup only. Collected is set automatically at Gate-In in Gate Operations.
           </p>
           {note.pickedUpAt && note.status !== 'Draft' && note.status !== 'Scheduled' && (
-            <p className="text-xs" data-testid="cn-picked-up-at">Picked up: {new Date(note.pickedUpAt).toLocaleString()}</p>
+            <p className="text-xs text-emerald-700 dark:text-emerald-400" data-testid="cn-picked-up-at">{pickupText(note)}</p>
           )}
           {collectedWhen && (
             <p className="text-xs" data-testid="cn-collected-at-gate">
