@@ -105,16 +105,20 @@ export function FormSteps({ steps, className }: { steps: FormStep[]; className?:
     els.forEach((e) => io.observe(e));
     return () => io.disconnect();
   }, [ids]);
-  const doneCount = steps.filter((s) => s.done).length;
+  // Progress counts the required steps; optional ones never hold the form back.
+  const required = steps.filter((s) => !s.optional);
+  const doneCount = required.filter((s) => s.done).length;
+  // 4. The save shortcut as it is written on this computer's keyboard.
+  const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
   return (
     <nav aria-label="Form steps" className={cn('hidden w-52 shrink-0 md:block', className)}>
       <div className="sticky top-0 space-y-3">
         <div>
           <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-            <span>Progress</span><span className="tabular-nums">{doneCount}/{steps.length}</span>
+            <span>Progress</span><span className="tabular-nums">{doneCount}/{required.length}</span>
           </div>
           <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
-            <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${(doneCount / Math.max(1, steps.length)) * 100}%` }} />
+            <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${(doneCount / Math.max(1, required.length)) * 100}%` }} />
           </div>
         </div>
         <ol className="space-y-0.5">
@@ -125,7 +129,7 @@ export function FormSteps({ steps, className }: { steps: FormStep[]; className?:
                 onClick={() => { document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); setActive(s.id); }}
                 className={cn(
                   'flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-[13px] transition-colors',
-                  active === s.id ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  active === s.id ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:text-foreground',
                 )}
               >
                 <span className={cn(
@@ -141,7 +145,7 @@ export function FormSteps({ steps, className }: { steps: FormStep[]; className?:
           ))}
         </ol>
         <p className="px-2 text-[11px] text-muted-foreground">
-          <kbd className="rounded border border-border bg-muted px-1">Ctrl</kbd> + <kbd className="rounded border border-border bg-muted px-1">Enter</kbd> to save
+          <kbd className="rounded border border-border bg-muted px-1">{mac ? '⌘' : 'Ctrl'}</kbd> + <kbd className="rounded border border-border bg-muted px-1">Enter</kbd> to save
         </p>
       </div>
     </nav>

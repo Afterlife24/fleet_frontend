@@ -1,3 +1,5 @@
+// RETIRED: not routed or imported any more. Departments and Members (DepartmentsPage, MembersPage) replaced the
+// browser-only team screens; safe to delete together with TeamPage.tsx, TeamMemberDialog.tsx and RoleAppAccess.tsx.
 import { useState } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { Card } from '@/components/ui/card';

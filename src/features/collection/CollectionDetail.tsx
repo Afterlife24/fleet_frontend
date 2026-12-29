@@ -16,6 +16,7 @@ import {
 import { ALLOWED_SIGNED_MIME, validateSignedFile, type MachineLite } from '@/services/collectionCore';
 import { formatGateWhen } from '@/services/gateCore';
 import { collectionNotePdf, downloadBlob } from '@/services/collectionPdf';
+import { useCompanyProfile } from '@/hooks/useApiResources';
 import type { CollectionNote } from '@/types/collection';
 import { DriverSelect, VehicleSelect } from '@/components/common/ValueSelect';
 
@@ -78,6 +79,8 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
   const cancelNote = useCancelCollection();
   const attachSigned = useAttachSignedCopy();
   const storePdf = useStoreGeneratedPdf();
+  // The lessor printed in the letterhead, as on the delivery note.
+  const company = useCompanyProfile().data;
 
   const [form, setForm] = useState<FormState | null>(note ? toForm(note) : null);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -170,7 +173,7 @@ export function CollectionDetail({ noteId, onClose }: CollectionDetailProps) {
   };
 
   const render = async () => {
-    const blob = await collectionNotePdf(note, machine ?? undefined);
+    const blob = await collectionNotePdf(note, machine ?? undefined, company);
     return { blob, snapshot: docSnapshot(note), number: note.number };
   };
 

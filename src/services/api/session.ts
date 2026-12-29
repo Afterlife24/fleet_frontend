@@ -8,11 +8,17 @@ import { CognitoError, cognitoRefresh, cognitoRevoke, cognitoSignIn, type Cognit
 export type ApiAuthMode = 'development-fixture' | 'oidc';
 
 export interface ApiSession {
-  user: { id: string; displayName: string };
+  user: { id: string; displayName: string; email?: string | null; isOwner?: boolean };
   role: { code: string };
   permissions: string[];
-  organization: { id: string; name: string };
+  /** Apps the user's departments give (every app for the owner). */
+  apps?: string[];
+  departmentIds?: string[];
+  /** `code` is the company code, e.g. XYZ-0002. */
+  organization: { id: string; name: string; code?: string | null };
   branchScope: { allBranches: boolean; branchId: string | null };
+  /** True while the user signed in with a temporary password; every other API call is 403 PASSWORD_CHANGE_REQUIRED. */
+  mustChangePassword?: boolean;
   authMode: ApiAuthMode;
 }
 

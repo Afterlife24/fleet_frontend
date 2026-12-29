@@ -3,9 +3,10 @@ import { persist } from 'zustand/middleware';
 import { useOrgStore } from './orgStore';
 import { resetQueryCache } from '@/app/QueryProvider';
 import { useBranchStore } from './branchStore';
-import { ApiClientError, apiRequest } from '@/services/api/http';
-import { configuredAuthMode, signInWithCognito, signInWithPassword, signOut, useSessionStore } from '@/services/api/session';
+import { ApiClientError, apiRequest, setPasswordChangeRequiredHandler } from '@/services/api/http';
+import { configuredAuthMode, signInWithCognito, signInWithPassword, signOut, useSessionStore, type ApiSession } from '@/services/api/session';
 import { CognitoError } from '@/services/api/cognito';
+import { appForPath } from '@/constants/apps';
 
 // Reset the branch selector to "All Branches" so a stale branch id from a
 // previous org doesn't filter the new org's data down to nothing.
@@ -30,7 +31,8 @@ export type UserRole =
   | 'Executive Manager'   // Cross-department oversight, all dashboards (2 users)
   | 'Managing Director'   // Everything (1 user)
   | 'Driver'              // Mobile run-sheet only (5 users)
-  | 'Operator';           // Mobile timesheet only (as needed)
+  | 'Operator'            // Mobile timesheet only (as needed)
+  | 'Member';             // Server member whose access comes from their departments (session.apps), not a fixed role
 
 // Pages each role can access (overview.md §7)
 export const rolePageAccess: Record<UserRole, string[]> = {
@@ -50,6 +52,8 @@ export const rolePageAccess: Record<UserRole, string[]> = {
   'Managing Director': ['/', '/fleet', '/planner', '/workshop', '/board', '/map', '/tracking', '/trucks', '/transport', '/gate', '/inspections', '/job-cards', '/mandatory-checks', '/mqd', '/breakdowns', '/reports', '/reports/tripbase', '/sales-portal', '/notifications', '/users', '/settings', '/rules'],
   'Driver': ['/transport'],
   'Operator': ['/transport'],
+  // Pages follow the member's department apps (see hasPageAccess); '/' lands on the first of them.
+  'Member': ['/'],
 };
 
 // Feature-level visibility restrictions
@@ -158,6 +162,7 @@ export const roleDashboard: Record<UserRole, DashboardWidget[]> = {
   'Security': ['section.quickActions'],
   'Driver': ['kpi.transport'],
   'Operator': [],
+  'Member': FULL_DASHBOARD,
 };
 
 // Roles that work from a single page — they skip the dashboard and land directly
@@ -231,6 +236,24 @@ export interface AuthUser {
   isOwner: boolean;
   /** Set when the user signed in through the API (a server user); the API session must stay this user. */
   apiUserId?: string;
+  /** Company code of a server user, e.g. XYZ-0002. */
+  orgCode?: string;
+  /** Server permissions (e.g. users.manage) at sign-in. */
+  permissions?: string[];
+  /** Apps the server gives a 'Member' through their departments. */
+  appCodes?: string[];
+  /** Signed in with a temporary password: only /set-password is open until it is replaced. */
+  mustChangePassword?: boolean;
+}
+
+
+export interface LoginResult {
+  success: boolean;
+  error?: string;
+  /** The user must set a new password before using the app (route to /set-password). */
+  mustChangePassword?: boolean;
+  /** Company code of the signed-in user (from the server session), for remembering on this device. */
+  orgCode?: string;
 }
 
 interface AuthState {
@@ -241,7 +264,11 @@ interface AuthState {
    * Signs in against the server first (development-fixture mode: the seeded demo users), then falls back to the
    * browser-only accounts. The server decides the user's company, role and permissions.
    */
-  loginWithServer: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  loginWithServer: (email: string, password: string) => Promise<LoginResult>;
+  /** After POST /me/password: loads the company apps and opens the app. */
+  completePasswordChange: () => Promise<void>;
+  /** The API answered 403 PASSWORD_CHANGE_REQUIRED: keep the user on /set-password. */
+  requirePasswordChange: () => void;
   logout: () => void;
   hasPageAccess: (path: string) => boolean;
   hasFeatureAccess: (feature: string) => boolean;
@@ -300,26 +327,9 @@ export const useAuthStore = create<AuthState>()(
       loginWithServer: async (email, password) => {
         const mode = configuredAuthMode();
         if (mode === 'development-fixture' || mode === 'oidc') {
+          let session: ApiSession;
           try {
-            const session = mode === 'oidc' ? await signInWithCognito(email, password) : await signInWithPassword(email, password);
-            const role = roleFromCode(session.role.code);
-            if (!role) return { success: false, error: `Role "${session.role.code}" has no screens in this app` };
-            const apps = await apiRequest<{ items: { appCode: string; active: boolean }[] }>('/apps', { method: 'GET' });
-            useOrgStore.getState().registerServerOrg({
-              id: session.organization.id, name: session.organization.name,
-              activeApps: apps.items.filter((a) => a.active).map((a) => a.appCode),
-            });
-            resetBranchSelection();
-            set({
-              user: {
-                name: session.user.displayName, email: email.trim().toLowerCase(), role,
-                branchName: session.branchScope.allBranches ? 'All Branches' : 'Own branch',
-                avatarColor: '#2563eb', orgId: session.organization.id, orgName: session.organization.name,
-                isOwner: role === 'Managing Director', apiUserId: session.user.id,
-              },
-              isAuthenticated: true,
-            });
-            return { success: true };
+            session = mode === 'oidc' ? await signInWithCognito(email, password) : await signInWithPassword(email, password);
           } catch (err) {
             if (mode === 'oidc') return { success: false, error: signInErrorMessage(err) };
             // A wrong server password falls through to the browser-only accounts; any other failure is reported
@@ -329,8 +339,46 @@ export const useAuthStore = create<AuthState>()(
             if (err instanceof ApiClientError && err.status !== 401) return { success: false, error: err.message };
             return { success: false, error: 'Invalid email or password' };
           }
+          try {
+            const isOwner = session.user.isOwner === true;
+            const role: UserRole | undefined = isOwner ? 'Managing Director' : roleFromCode(session.role.code) ?? (session.role.code ? 'Member' : undefined);
+            if (!role) { signOut(); return { success: false, error: `Role "${session.role.code}" has no screens in this app` }; }
+            const mustChangePassword = session.mustChangePassword === true;
+            set({
+              user: {
+                name: session.user.displayName, email: (session.user.email ?? email).trim().toLowerCase(), role,
+                branchName: session.branchScope.allBranches ? 'All Branches' : 'Own branch',
+                avatarColor: '#2563eb', orgId: session.organization.id, orgName: session.organization.name,
+                isOwner: isOwner || role === 'Managing Director', apiUserId: session.user.id,
+                orgCode: session.organization.code ?? undefined, permissions: session.permissions,
+                appCodes: role === 'Member' ? session.apps ?? [] : undefined,
+                mustChangePassword,
+              },
+              isAuthenticated: true,
+            });
+            // Every other API call is refused until the temporary password is replaced (/set-password).
+            if (!mustChangePassword) await loadServerApps(session);
+            return { success: true, mustChangePassword, orgCode: session.organization.code ?? undefined };
+          } catch (err) {
+            signOut();
+            set({ user: null, isAuthenticated: false });
+            if (err instanceof ApiClientError) return { success: false, error: err.message };
+            return { success: false, error: 'Sign-in failed. Please try again.' };
+          }
         }
-        return get().login(email, password);
+        const local = get().login(email, password);
+        return local;
+      },
+      completePasswordChange: async () => {
+        const session = useSessionStore.getState().session;
+        if (session) useSessionStore.setState({ session: { ...session, mustChangePassword: false } });
+        const user = get().user;
+        if (user) set({ user: { ...user, mustChangePassword: false } });
+        if (session) await loadServerApps(session);
+      },
+      requirePasswordChange: () => {
+        const user = get().user;
+        if (user?.apiUserId && !user.mustChangePassword) set({ user: { ...user, mustChangePassword: true } });
       },
       logout: () => {
         if (get().user?.apiUserId) signOut();
@@ -342,9 +390,15 @@ export const useAuthStore = create<AuthState>()(
         if (!user) return false;
         // Workspace basics are available to every signed-in user; the pages
         // themselves gate owner-only actions internally.
-        if (path === '/apps' || path === '/team' || path === '/users' || path === '/settings') return true;
+        if (path === '/apps' || path === '/team' || path.startsWith('/team/') || path === '/users' || path === '/settings') return true;
         // MD and Executive Manager have access to everything
         if (user.role === 'Managing Director' || user.role === 'Executive Manager') return true;
+        // A department member opens the pages of the apps their departments give.
+        if (user.role === 'Member') {
+          if (path === '/') return true;
+          const app = appForPath(path);
+          return !!app && (user.appCodes ?? []).includes(app.id);
+        }
         const allowedPages = rolePageAccess[user.role] || [];
         return allowedPages.some(p => path === p || path.startsWith(p + '/'));
       },
@@ -361,6 +415,21 @@ export const useAuthStore = create<AuthState>()(
     { name: 'fleet-auth-v2' }
   )
 );
+
+/**
+ * Loads the company's active apps (GET /apps) into the org store. A 'Member' sees only the apps of their
+ * departments: they are stored as the 'Member' role's app list for the company (one signed-in user per browser).
+ */
+async function loadServerApps(session: ApiSession): Promise<void> {
+  const apps = await apiRequest<{ items: { appCode: string; active: boolean }[] }>('/apps', { method: 'GET' });
+  useOrgStore.getState().registerServerOrg({
+    id: session.organization.id, name: session.organization.name,
+    activeApps: apps.items.filter((a) => a.active).map((a) => a.appCode),
+  });
+  const user = useAuthStore.getState().user;
+  if (user?.role === 'Member') useOrgStore.getState().setRoleApps(session.organization.id, 'Member', user.appCodes ?? []);
+  resetBranchSelection();
+}
 
 /** User-facing text for a failed production sign-in. */
 function signInErrorMessage(err: unknown): string {
@@ -386,6 +455,9 @@ export function roleFromCode(code: string): UserRole | undefined {
   const toCode = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
   return (Object.keys(rolePageAccess) as UserRole[]).find((r) => toCode(r) === code);
 }
+
+// Any API call answered 403 PASSWORD_CHANGE_REQUIRED sends the user to /set-password (see AppRouter).
+setPasswordChangeRequiredHandler(() => useAuthStore.getState().requirePasswordChange());
 
 // A server user must keep the same API identity: after a reload the login cookie restores it. If the API
 // session is lost (server restarted, cookie expired) or now belongs to someone else, sign out of the app too.

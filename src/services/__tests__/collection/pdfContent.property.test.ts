@@ -7,6 +7,7 @@ import {
   tpsContent,
   renderPdf,
   collectionNotePdf,
+  type CollectionNoteLayout,
   type PdfContent,
 } from '@/services/collectionPdf';
 import { tpsTotal } from '@/services/collectionCore';
@@ -115,6 +116,12 @@ function allText(c: PdfContent): string[] {
   ];
 }
 
+function layoutText(c: CollectionNoteLayout): string[] {
+  return [
+    c.title, c.number, ...c.meta.flat(), ...c.collectFrom.flat(), ...c.collectionDetails.flat(),
+    ...c.equipment.head, ...c.equipment.row, c.remarks, c.qrCaption, c.qrNumber, ...c.signatures,
+  ];
+}
 function expectCommon(c: PdfContent, d: ReferenceFields & { number: string }) {
   const t = allText(c);
   for (const v of [d.number, d.quotationNo, d.invoiceNo, d.customerName, d.fleetNo]) {
@@ -135,13 +142,19 @@ describe('pdf content builders', () => {
     fc.assert(
       fc.property(cnArb, (cn) => {
         const c = collectionNoteContent(cn);
-        expectCommon(c, cn);
-        expect(c.signatures.length).toBeGreaterThanOrEqual(2);
+        const t = layoutText(c);
+        for (const v of [cn.number, cn.quotationNo, cn.hireAgreementNo, cn.bookingRef, cn.customerName, cn.collectionAddress,
+          cn.driver, cn.vehicle, cn.fleetNo, cn.machineDescription, cn.serialNumber, cn.remarks]) {
+          expect(t).toContain(v);
+        }
+        expect(c.title).toBe('COLLECTION NOTE');
+        expect(c.qrNumber).toBe(cn.number);
+        expect(c.signatures).toEqual(['Collected by (driver)', 'Released by (customer)', 'Received at yard']);
+        expect(c.status.lines.length).toBeGreaterThan(0);
       }),
       { numRuns: 100 },
     );
   });
-
   it('MQD content is complete and contains every edited field value', () => {
     // Feature: offhire-collection-docs, Property 17: PDF content completeness
     // **Validates: Requirements 7.4, 7.6, 7.7, 7.8**
@@ -186,8 +199,8 @@ describe('pdf content builders', () => {
 // Cold dynamic imports of jspdf/qrcode can exceed the 5 s default under a full parallel run.
 describe('pdf rendering', { timeout: 30_000 }, () => {
   it('renders a non-empty application/pdf Blob', async () => {
-    const [cn] = fc.sample(cnArb, { numRuns: 1, seed: 7 });
-    const blob = await renderPdf(collectionNoteContent({ ...cn, number: 'CN-2026-0001' }));
+    const [mqd] = fc.sample(mqdArb, { numRuns: 1, seed: 7 });
+    const blob = await renderPdf(mqdContent({ ...mqd, number: 'MQD-2026-0001' }));
     expect(blob.type).toBe('application/pdf');
     expect(blob.size).toBeGreaterThan(0);
   });

@@ -25,3 +25,42 @@ describe('collection note PDF QR', () => {
     expect(c.qrCaption).toBe('XYZ-007');
   });
 });
+describe('collection note PDF content', () => {
+  const company = {
+    name: 'JA Rentals', address: 'Plot 5', city: 'Dubai', countryCode: 'AE', phone: '+971 4 000 0000', email: 'ops@ja.ae',
+    taxRegistrationNo: '100200300', tradeLicense: 'TL-1', timezone: 'Asia/Dubai',
+  };
+  const at = new Date('2026-12-21T06:00:00.000Z');
+  it('prints the company letterhead, title, number and footer like the delivery note', () => {
+    const c = collectionNoteContent(cn(), company, at);
+    expect(c.letterhead.name).toBe('JA Rentals');
+    expect(c.letterhead.lines).toEqual(['Plot 5, Dubai, AE', 'Tel: +971 4 000 0000  |  Email: ops@ja.ae', 'TRN: 100200300  |  Trade Licence: TL-1']);
+    expect(c.title).toBe('COLLECTION NOTE');
+    expect(c.meta).toEqual([['CN No.', 'CN-2026-0007'], ['Date', '20-12-2026'], ['Status', 'Scheduled']]);
+    expect(c.footer.left).toContain('Collection Note CN-2026-0007');
+    expect(c.footer.generated).toBe('Generated 21-12-2026 10:00');
+  });
+  it('shows the info grid, equipment and remarks', () => {
+    const c = collectionNoteContent(cn({ driver: 'Ali', vehicle: 'ABC-1234', hireAgreementNo: 'HA-9', scheduledCollectionAt: '2026-12-20T05:30:00.000Z' }), company, at);
+    expect(c.collectFrom).toEqual([['Customer', 'DEF'], ['Site / address', 'Site A']]);
+    expect(c.collectionDetails).toEqual([
+      ['Quotation No.', 'QT-1'], ['Hire agreement No.', 'HA-9'], ['Booking ref', 'BK-1'],
+      ['Collection date', '20-12-2026 09:30'], ['Driver', 'Ali'], ['Vehicle', 'ABC-1234'],
+    ]);
+    expect(c.equipment.row).toEqual(['1', 'XYZ-007', 'JLG 600S', 'SN-7', '1']);
+    expect(c.remarks).toBe('-');
+  });
+  it('states pickup and collection with time, who and how', () => {
+    const picked = collectionNoteContent(cn({ status: 'Picked Up', pickedUpAt: '2026-12-20T07:30:00.000Z', pickedUpByName: 'Sam', pickupMethod: 'QR_SCAN' }), company, at);
+    expect(picked.status.lines[0]).toBe('PICKED UP 20-12-2026 11:30 by Sam (QR scan)');
+    const collected = collectionNoteContent(cn({
+      status: 'Collected', pickedUpAt: '2026-12-20T07:30:00.000Z', pickupMethod: 'MANUAL',
+      collectedAt: '2026-12-20T10:00:00.000Z', collectedByGateRef: 'GP-0421',
+    }), company, at);
+    expect(collected.status.lines).toEqual([
+      'COLLECTED 20-12-2026 14:00 at Gate IN, gate pass GP-0421',
+      'PICKED UP 20-12-2026 11:30 (marked as picked up)',
+    ]);
+    expect(collectionNoteContent(cn({ status: 'Draft' })).status.heading).toBe('Draft');
+  });
+});

@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils';
 import { X } from 'lucide-react';
 import { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 interface SlideOverProps {
   open: boolean;
@@ -32,7 +33,9 @@ export function SlideOver({ open, onClose, title, description, children, footer,
 
   if (!open) return null;
 
-  return (
+  // Rendered at the end of <body>, like dialogs, so the panel always covers the whole screen (top bar and sidebar
+  // included) whatever screen it is opened from.
+  return createPortal(
     <div className="fixed inset-0 z-50">
       <div
         className="absolute inset-0 bg-slate-950/35 backdrop-blur-[2px] animate-in fade-in-0 duration-200"
@@ -60,6 +63,7 @@ export function SlideOver({ open, onClose, title, description, children, footer,
         <div className="flex-1 overflow-y-auto bg-background/40 px-6 py-5">{children}</div>
         {footer && <div className="border-t border-border bg-card px-6 py-4">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

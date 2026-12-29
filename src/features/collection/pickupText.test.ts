@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('@/hooks/api/useCollectionApi', () => ({}));
 vi.mock('@/services/collectionPdf', () => ({}));
+vi.mock('@/hooks/useApiResources', () => ({}));
 import { pickupText } from './CollectionDetail';
 
 describe('pickupText', () => {

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { getFilteredNavGroups } from '@/app/navigation';
 import { CREATE_ACTIONS } from '@/app/createActions';
 import { useCanUseApp } from '@/app/useCanUseApp';
+import { useCanManageTeam } from '@/app/useCanManageTeam';
 import { useCrmData, useCustomerRecords, useFleetMachines } from '@/hooks/useApiResources';
 import { useInvoices } from '@/hooks/api/useInvoicesApi';
 import { useAuthStore } from '@/store/authStore';
@@ -35,6 +36,7 @@ export function CommandPalette() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const can = useCanUseApp();
+  const teamManager = useCanManageTeam();
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
@@ -62,7 +64,7 @@ export function CommandPalette() {
     const create: PaletteItem[] = CREATE_ACTIONS.filter((a) => can(a.appId)).map((a) => ({
       id: `c:${a.label}`, label: a.label, sublabel: a.hint, path: a.to, group: 'Create', icon: a.icon, keywords: a.keywords,
     }));
-    const nav: PaletteItem[] = getFilteredNavGroups(can, isAdmin).flatMap((g) =>
+    const nav: PaletteItem[] = getFilteredNavGroups(can, isAdmin, teamManager).flatMap((g) =>
       g.items.map((n) => ({ id: `n:${n.path}`, label: n.label, sublabel: g.step ? `${g.step} · ${g.label}` : g.label, path: n.path, group: 'Go to' as const, icon: n.icon })),
     );
     const mc: PaletteItem[] = can('fleet') ? (machines.data ?? []).map((m) => ({
@@ -83,7 +85,7 @@ export function CommandPalette() {
     })) : [];
     return [...create, ...qt, ...mc, ...cu, ...iv, ...nav];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user, machines.data, customers.data, crm.data, invoices.data, can]);
+  }, [user, machines.data, customers.data, crm.data, invoices.data, can, teamManager]);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -166,7 +168,7 @@ export function CommandPalette() {
         <div className="flex items-center gap-4 border-t border-border bg-muted/30 px-4 py-2 text-[11px] text-muted-foreground">
           <span><kbd className="rounded border border-border bg-card px-1">↑</kbd> <kbd className="rounded border border-border bg-card px-1">↓</kbd> move</span>
           <span><kbd className="rounded border border-border bg-card px-1">Enter</kbd> open</span>
-          <span className="ml-auto"><kbd className="rounded border border-border bg-card px-1">Ctrl</kbd> + <kbd className="rounded border border-border bg-card px-1">K</kbd> anywhere</span>
+          <span className="ml-auto"><kbd className="rounded border border-border bg-card px-1">{/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl'}</kbd> + <kbd className="rounded border border-border bg-card px-1">K</kbd> anywhere</span>
         </div>
       </DialogContent>
     </Dialog>

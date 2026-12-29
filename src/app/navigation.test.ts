@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getFilteredNavGroups, navGroups, navItems } from './navigation';
+import { canManageTeam } from './useCanManageTeam';
+import type { AuthUser } from '@/store/authStore';
 
 describe('sidebar follows the rental flow', () => {
   it('orders the sections Home, 1 Sell, 2 Deliver, 3 On hire, 4 Return, 5 Bill, then Fleet, Insights, Setup', () => {
@@ -29,5 +31,33 @@ describe('sidebar follows the rental flow', () => {
     const groups = getFilteredNavGroups((id) => ['customer_ani', 'crm', 'invoice'].includes(id), false);
     expect(groups.map((g) => g.label)).toEqual(['Sell', 'Bill']);
     expect(groups[0].items.map((i) => i.label)).toEqual(['Customer', 'CRM Pipeline', 'Won Quotations']);
+  });
+});
+
+describe('Setup: Departments and Members', () => {
+  const setupLabels = (isAdmin: boolean, team?: boolean) =>
+    (getFilteredNavGroups(() => false, isAdmin, team).find((g) => g.label === 'Setup')?.items ?? []).map((i) => `${i.label} ${i.path}`);
+
+  it('replaces the single Team item with Departments and Members', () => {
+    const setup = navGroups.find((g) => g.label === 'Setup')!.items.map((i) => i.label);
+    expect(setup).toEqual(['Branches', 'Apps', 'Departments', 'Members', 'Settings']);
+    expect(setup).not.toContain('Team');
+  });
+
+  it('shows them to admins, and to members with users.manage without Apps or Settings', () => {
+    expect(setupLabels(true)).toEqual(['Apps /apps', 'Departments /team/departments', 'Members /team/members', 'Settings /settings']);
+    expect(setupLabels(false, true)).toEqual(['Departments /team/departments', 'Members /team/members']);
+    expect(setupLabels(false, false)).toEqual([]);
+  });
+
+  it('may manage the team: owner and admins, or users.manage from the session or sign-in', () => {
+    const base: AuthUser = {
+      name: 'M', email: 'm@x.test', role: 'Member', branchName: '', avatarColor: '', orgId: 'o', orgName: 'O', isOwner: false,
+    };
+    expect(canManageTeam(null)).toBe(false);
+    expect(canManageTeam(base)).toBe(false);
+    expect(canManageTeam({ ...base, isOwner: true })).toBe(true);
+    expect(canManageTeam({ ...base, permissions: ['users.manage'] })).toBe(true);
+    expect(canManageTeam(base, ['users.manage'])).toBe(true);
   });
 });

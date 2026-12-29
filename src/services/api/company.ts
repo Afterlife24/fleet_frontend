@@ -1,5 +1,5 @@
 import type {
-  BranchDto, CompanyDto, CompanyPatch, CustomFieldDto, CustomFieldType, OrgAppDto, RoleDto, UserDto, UserStatus,
+  BranchDto, CompanyDto, CompanyPatch, CustomFieldDto, CustomFieldType, InvitedUserDto, OrgAppDto, RoleDto, UserDto, UserStatus,
 } from '@/types/api';
 import { apiRequest, type ApiRequestOptions } from './http';
 import { archiveCall, collectionApi } from './resource';
@@ -30,16 +30,31 @@ export const rolesApi = {
   list: (opts: Opts = {}) => apiRequest<RolesResponse>('/roles', opts),
 };
 
+/** `POST /users`: one to twenty departments (the first is the primary one). The server emails a temporary password. */
 export interface UserCreate {
-  email: string; displayName: string; phone?: string | null; roleId: string;
-  branchId?: string | null; allBranches?: boolean; authSubject?: string;
+  email: string; displayName: string; phone?: string | null; departmentIds: string[];
+  branchId?: string | null; allBranches?: boolean;
 }
-export type UserUpdate = Partial<Pick<UserCreate, 'displayName' | 'phone' | 'roleId' | 'allBranches'>> & { branchId?: string | null };
-/** `/api/v1/users`. */
+/** `PATCH /users/:id`. The email cannot change. */
+export type UserUpdate = Partial<Pick<UserCreate, 'displayName' | 'phone' | 'departmentIds' | 'allBranches'>> & { branchId?: string | null };
+export interface UserFilters { status?: UserStatus; branchId?: string; departmentId?: string; q?: string }
+const usersBase = collectionApi<UserDto, UserCreate, UserUpdate, UserFilters>('/users');
+/** `/api/v1/users` (users.manage). create and resendInvite return the user with the invitation result. */
 export const usersApi = {
-  ...collectionApi<UserDto, UserCreate, UserUpdate, { status?: UserStatus; branchId?: string; roleId?: string; q?: string }>('/users'),
+  ...usersBase,
+  create: (body: UserCreate, submissionId: string, opts: Opts = {}) =>
+    apiRequest<InvitedUserDto>('/users', { method: 'POST', body, submissionId, ...opts }),
+  /** New temporary password, emailed again; the user must set their own at the next sign-in. */
+  resendInvite: (id: string, opts: Opts = {}) =>
+    apiRequest<InvitedUserDto>(`/users/${encodeURIComponent(id)}/resend-invite`, { method: 'POST', ...opts }),
   setStatus: (id: string, rowVersion: number, status: UserStatus, reason?: string, opts: Opts = {}) =>
     apiRequest<UserDto>(`/users/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: { status, reason }, rowVersion, ...opts }),
+  /**
+   * Deletes a member (204): removed from the company and their login, email freed for a new invite. Records they
+   * created keep their name. 422 for the owner or yourself, 409 when `rowVersion` is stale.
+   */
+  remove: (id: string, rowVersion: number, opts: Opts = {}) =>
+    apiRequest<void>(`/users/${encodeURIComponent(id)}`, { method: 'DELETE', rowVersion, ...opts }),
 };
 
 export type OrgAppPatch = { active?: boolean; onboarded?: boolean };

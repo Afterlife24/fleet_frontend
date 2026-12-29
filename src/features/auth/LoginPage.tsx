@@ -1,11 +1,12 @@
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuthStore, getLandingPage, type UserRole } from '@/store/authStore';
 import { DEMO_COMPANY_NAME, DEMO_LOGIN_PASSWORD, demoLogins, type DemoLogin } from '@/constants/demoLogins';
 import { configuredAuthMode } from '@/services/api/session';
 import { BRAND } from '@/constants/brand';
 import { AuthShell } from './AuthShell';
 import { AUTH_INPUT } from './authStyles';
+import { rememberCompanyCode } from './companyCode';
 import { Lock, Mail, Eye, EyeOff, ArrowRight, AlertCircle, Loader2, ChevronDown, PlayCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -26,12 +27,18 @@ const ROLE_LABELS: Partial<Record<UserRole, string>> = {
   'Finance': 'Finance',
 };
 
+/**
+ * Sign-in: email and password only. The company comes from the account itself (every user is stored with their
+ * company code); the code is remembered on this device after sign-in only to prefill Forgot password.
+ */
 export function LoginPage() {
   const navigate = useNavigate();
+  // The forgot-password page sends the user back with the email filled in.
+  const location = useLocation();
   const loginWithServer = useAuthStore((s) => s.loginWithServer);
   const showDemoLogins = configuredAuthMode() === 'development-fixture';
-  const isProduction = configuredAuthMode() === 'oidc';
-  const [email, setEmail] = useState('');
+
+  const [email, setEmail] = useState(() => (location.state as { email?: string } | null)?.email ?? '');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -53,8 +60,13 @@ export function LoginPage() {
     setLoading(true);
     const result = await loginWithServer(email, password);
     const user = useAuthStore.getState().user;
-    if (result.success && user) navigate(getLandingPage(user.role));
-    else { setError(result.error || 'Login failed'); setLoading(false); }
+    if (result.success && user) {
+      rememberCompanyCode(result.orgCode);
+      navigate(result.mustChangePassword ? '/set-password' : getLandingPage(user.role));
+    } else {
+      setError(result.error || 'Login failed');
+      setLoading(false);
+    }
   };
 
   const quickLogin = (acct: DemoLogin) => {
@@ -73,12 +85,6 @@ export function LoginPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
-            {error && (
-              <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400">
-                <AlertCircle className="h-4 w-4 shrink-0" /> {error}
-              </div>
-            )}
-
             <div className="space-y-1.5">
               <label htmlFor="email" className="text-sm font-medium text-foreground">Email</label>
               <div className="relative">
@@ -91,7 +97,7 @@ export function LoginPage() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <label htmlFor="password" className="text-sm font-medium text-foreground">Password</label>
-                {!isProduction && <span className="text-xs text-muted-foreground">Demo — any saved account</span>}
+                <Link to="/forgot-password" className="text-xs font-semibold text-primary hover:underline">Forgot password?</Link>
               </div>
               <div className="relative">
                 <Lock className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -108,6 +114,12 @@ export function LoginPage() {
               style={{ background: `linear-gradient(135deg, ${BRAND.colors.primary}, ${BRAND.colors.accent})` }}>
               {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <>Sign In <ArrowRight className="h-4 w-4" /></>}
             </button>
+
+            {error && (
+              <div role="alert" className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-sm text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-400">
+                <AlertCircle className="h-4 w-4 shrink-0" /> {error}
+              </div>
+            )}
           </form>
 
           {/* Demo account picker (collapsed); development builds only */}

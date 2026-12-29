@@ -60,8 +60,8 @@ export function PocDetailsFields({ value, onChange, showErrors }: {
   );
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      {field('contactName', true, { maxLength: 200 })}
-      {field('contactPhone', true, { maxLength: 50, type: 'tel' })}
+      {field('contactName', true, { maxLength: 200, placeholder: 'e.g. Ahmed Khan' })}
+      {field('contactPhone', true, { maxLength: 50, type: 'tel', placeholder: '+971 50 123 4567' })}
       <div className="sm:col-span-2">{field('email', true, { type: 'email', maxLength: 254, placeholder: 'name@company.com' })}</div>
     </div>
   );
@@ -472,11 +472,11 @@ export function NewQuotationDialog({
   useFormShortcuts({ open, dirty, onSubmit: () => { if (!saving) void submit(); } });
   const pocOk = Object.values(pocErrors(details)).every((e) => !e);
   const steps = [
-    { id: 'nq-customer', title: 'Customer', done: !!customerId, error: touched && !customerId },
-    { id: 'nq-poc', title: 'Point of contact', done: pocOk, error: touched && !pocOk },
-    { id: 'nq-fleet', title: 'Machine and dates', done: !!machineId && datesOk, error: (touched && !(machineId && datesOk)) || (!!hireStartDate && !!hireEndDate && !datesOk) },
-    { id: 'nq-value', title: 'Value', done: Number(amount) > 0, error: touched && !(Number(amount) > 0) },
-    { id: 'nq-sales', title: 'Sales', optional: true, done: probabilityValid(details) && !!(details.probability || details.priority || details.expectedClosing || details.source), error: !probabilityValid(details) },
+    { id: 'nq-customer', title: 'Customer details', done: !!customerId, error: touched && !customerId },
+    { id: 'nq-poc', title: 'POC details', done: pocOk, error: touched && !pocOk },
+    { id: 'nq-fleet', title: 'Machine and hire period', done: !!machineId && datesOk, error: (touched && !(machineId && datesOk)) || (!!hireStartDate && !!hireEndDate && !datesOk) },
+    { id: 'nq-value', title: 'Value and validity', done: Number(amount) > 0, error: touched && !(Number(amount) > 0) },
+    { id: 'nq-sales', title: 'Sales details', optional: true, done: probabilityValid(details) && !!(details.probability || details.priority || details.expectedClosing || details.source), error: !probabilityValid(details) },
   ];
 
   const days = datesOk ? Math.round((Date.parse(hireEndDate) - Date.parse(hireStartDate)) / 86_400_000) + 1 : 0;
@@ -499,8 +499,7 @@ export function NewQuotationDialog({
         {error != null && <ApiErrorNotice error={error} />}
 
         <FormSection id="nq-customer" step={1} title="Customer details" columns={1}>
-          <FormField label="Customer" required error={touched && !customerId ? 'Customer is required' : null}
-            hint="The hire agreement number is allocated when the agreement is created.">
+          <FormField label="Customer" required error={touched && !customerId ? 'Customer is required' : null}>
             <select aria-label="Customer" className={`${SELECT_CLASS} ${invalid(touched && !customerId)}`}
               value={customerId} onChange={(e) => onCustomerChange(e.target.value)}>
               <option value="">Select a customer</option>

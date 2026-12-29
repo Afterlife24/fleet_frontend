@@ -1,4 +1,4 @@
-import { LayoutGrid, Users, Settings } from 'lucide-react';
+import { LayoutGrid, Users, Settings, Network } from 'lucide-react';
 import { APPS, type AppDef } from '@/constants/apps';
 
 export interface NavItem {
@@ -31,11 +31,16 @@ function itemsFromApps(): NavItem[] {
 
 export const navItems: NavItem[] = itemsFromApps();
 
+/** appId of the Departments and Members items: shown to admins and to users who may manage the team. */
+export const TEAM_ITEM = '__team__';
+
 // Fixed workspace items — always in the sidebar, never activatable.
 // Apps (manage modules), Team (members), Roles & Users, Settings.
 export const WORKSPACE_ITEMS: NavItem[] = [
   { label: 'Apps', path: '/apps', icon: LayoutGrid, group: 'Workspace', appId: '__workspace__' },
-  { label: 'Team', path: '/team', icon: Users, group: 'Workspace', appId: '__workspace__' },
+  // Team management: the owner and members with users.manage (the 'team' department capability).
+  { label: 'Departments', path: '/team/departments', icon: Network, group: 'Workspace', appId: TEAM_ITEM },
+  { label: 'Members', path: '/team/members', icon: Users, group: 'Workspace', appId: TEAM_ITEM },
   { label: 'Settings', path: '/settings', icon: Settings, group: 'Workspace', appId: '__workspace__' },
 ];
 
@@ -95,6 +100,8 @@ export const navGroups: NavGroup[] = buildGroups();
 export function getFilteredNavGroups(
   isAppActive: (appId: string) => boolean,
   isAdmin: boolean,
+  /** Owner or users.manage: Departments and Members. Defaults to isAdmin. */
+  canManageTeam: boolean = isAdmin,
 ): NavGroup[] {
   return navGroups
     .map((group) => ({
@@ -103,6 +110,7 @@ export function getFilteredNavGroups(
         // Workspace items (Apps, Team, Settings) are ADMIN-ONLY. Regular
         // employees never see them — they only get the apps assigned to them.
         if (item.appId === '__workspace__') return isAdmin;
+        if (item.appId === TEAM_ITEM) return canManageTeam;
         // App visibility is driven solely by: company activated it AND the
         // user's role is allowed it (both folded into isAppActive).
         return isAppActive(item.appId);

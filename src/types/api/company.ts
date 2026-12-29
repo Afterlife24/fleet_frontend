@@ -80,14 +80,43 @@ export interface UserDto {
   email: string;
   displayName: string;
   phone: string | null;
+  /** Primary department (the first of departmentIds); for the owner, the hidden owner role. */
   roleId: string;
   roleCode: string;
+  /** Departments the user belongs to, primary first (never the owner's hidden role). */
+  departmentIds: string[];
+  departments: { id: string; name: string }[];
   branchId: string | null;
   allBranches: boolean;
   isOwner: boolean;
+  /** Company code, e.g. XYZ-0002. */
+  orgCode: string;
+  /** True while the user still has the temporary password of the invitation (not signed in yet). */
+  mustChangePassword: boolean;
   status: UserStatus;
   avatarColor: string | null;
   lastLoginAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  rowVersion: number;
+}
+
+/** Result of the invitation email (POST /users, POST /users/:id/resend-invite). emailSent is null on a replay. */
+export interface InviteStatusDto {
+  emailSent: boolean | null;
+  message: string;
+}
+
+export type InvitedUserDto = UserDto & { invite: InviteStatusDto };
+
+/** `GET /api/v1/departments`. appCodes are catalog app ids plus 'team' (may manage departments and members). */
+export interface DepartmentDto {
+  id: string;
+  name: string;
+  appCodes: string[];
+  permissions: string[];
+  memberCount: number;
+  active: boolean;
   createdAt: string;
   updatedAt: string;
   rowVersion: number;

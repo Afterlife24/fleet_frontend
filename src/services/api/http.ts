@@ -70,6 +70,13 @@ let credentialProvider: CredentialProvider = () => null;
 export function setCredentialProvider(provider: CredentialProvider): void {
   credentialProvider = provider;
 }
+/** Error code the API returns (403) while the signed-in user still has a temporary password. */
+export const PASSWORD_CHANGE_REQUIRED = 'PASSWORD_CHANGE_REQUIRED';
+// The auth store registers what to do on 403 PASSWORD_CHANGE_REQUIRED (send the user to /set-password).
+let onPasswordChangeRequired: () => void = () => undefined;
+export function setPasswordChangeRequiredHandler(handler: () => void): void {
+  onPasswordChangeRequired = handler;
+}
 
 /** The `If-Match` header value for a row version. */
 export function ifMatch(rowVersion: number): string {
@@ -149,6 +156,7 @@ export async function apiRequestWithMeta<T>(path: string, options: ApiRequestOpt
     const error = mapErrorBody(payload, res.status);
     // A definitive client-side answer ends the submission; 5xx and retryable errors keep the key for the retry.
     if (options.submissionId !== undefined && res.status < 500 && !error.retryable) clearSubmission(options.submissionId);
+    if (error.code === PASSWORD_CHANGE_REQUIRED) onPasswordChangeRequired();
     throw error;
   }
   if (options.submissionId !== undefined) clearSubmission(options.submissionId);
@@ -178,7 +186,9 @@ export async function apiBlobRequest(path: string, options: Pick<ApiRequestOptio
   if (!res.ok) {
     let payload: unknown;
     try { payload = JSON.parse(await res.text()); } catch { payload = undefined; }
-    throw mapErrorBody(payload, res.status);
+    const error = mapErrorBody(payload, res.status);
+    if (error.code === PASSWORD_CHANGE_REQUIRED) onPasswordChangeRequired();
+    throw error;
   }
   return res.blob();
 }

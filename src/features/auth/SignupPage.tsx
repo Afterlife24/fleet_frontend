@@ -10,6 +10,7 @@ import { completeSignup, devSignup, type SignupCompany } from '@/services/api/si
 import { COUNTRIES, passwordProblem, suggestedTimeZone, timeZoneOptions } from '@/constants/companyProfile';
 import { BRAND } from '@/constants/brand';
 import { AuthShell } from './AuthShell';
+import { rememberCompanyCode } from './companyCode';
 import { AUTH_INPUT } from './authStyles';
 import { cn } from '@/lib/utils';
 import {
@@ -111,6 +112,8 @@ export function SignupPage() {
     }
     const result = await loginWithServer(email, password);
     if (!result.success) throw new Error(result.error ?? 'Your company was created. Please sign in.');
+    // The next sign-in on this device shows the new company code filled in.
+    rememberCompanyCode(result.orgCode);
     const user = useAuthStore.getState().user;
     navigate(user ? getLandingPage(user.role) : '/apps');
   };

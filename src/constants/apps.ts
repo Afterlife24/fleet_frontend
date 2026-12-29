@@ -220,7 +220,7 @@ export const APPS: AppDef[] = [
  * on the Apps screen. These are the company's admin basics (like Odoo's base
  * Settings/Users): Apps, Team, Roles & Users, Settings.
  */
-export const WORKSPACE_PATHS = ['/apps', '/team', '/users', '/settings'];
+export const WORKSPACE_PATHS = ['/apps', '/team', '/team/departments', '/team/members', '/users', '/settings'];
 
 /** Apps shown on the Apps screen (everything except core), Aâ†’Z by name. */
 export const INSTALLABLE_APPS = APPS

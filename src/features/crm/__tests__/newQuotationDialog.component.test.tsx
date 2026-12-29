@@ -44,7 +44,7 @@ describe('NewQuotationDialog', () => {
     open();
     expect(screen.queryByText(/opportunity/i)).toBeNull();
     expect(screen.queryByText('CRM details')).toBeNull();
-    expect(screen.getByText('POC details')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'POC details' })).toBeTruthy();
     expect(screen.getByLabelText('Quotation expiry date')).toBeTruthy();
     expect(screen.queryByText(/valid until/i)).toBeNull();
     change('Customer', 'c1');

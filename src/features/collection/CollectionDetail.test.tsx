@@ -10,6 +10,8 @@ vi.mock('@/hooks/api/useTransportApi', () => ({
 }));
 const pdf = vi.hoisted(() => ({ collectionNotePdf: vi.fn(), downloadBlob: vi.fn() }));
 vi.mock('@/services/collectionPdf', () => pdf);
+const company = { name: 'JA Rentals', address: 'Plot 5', city: 'Dubai', countryCode: 'AE', phone: '+971 4 000 0000', email: 'ops@ja.ae', taxRegistrationNo: '100', tradeLicense: 'TL-1' };
+vi.mock('@/hooks/useApiResources', () => ({ useCompanyProfile: () => ({ data: company }) }));
 vi.mock('@/lib/toast-helper', () => ({ toastError: vi.fn(), toastSuccess: vi.fn() }));
 
 let notes: unknown[] = [];
@@ -151,5 +153,6 @@ describe('CollectionDetail view page', () => {
     fireEvent.click(screen.getByRole('button', { name: /Download PDF/ }));
     await vi.waitFor(() => expect(pdf.collectionNotePdf).toHaveBeenCalledTimes(1));
     expect(pdf.collectionNotePdf.mock.calls[0][1]).toMatchObject({ id: 'mc-1', fleetNo: 'J101', serialNumber: 'SN1' });
+    expect(pdf.collectionNotePdf.mock.calls[0][2]).toBe(company);
   });
 });

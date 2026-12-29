@@ -5,6 +5,7 @@ import { navGroups, getFilteredNavGroups } from '@/app/navigation';
 import { useUIStore } from '@/store/uiStore';
 import { useAuthStore } from '@/store/authStore';
 import { useOrgStore } from '@/store/orgStore';
+import { useCanManageTeam } from '@/app/useCanManageTeam';
 import { ChevronDown, ChevronLeft } from 'lucide-react';
 
 const FOLDED_KEY = 'axleops.sidebar.folded';
@@ -33,6 +34,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const activeAppIds = new Set(user ? getActiveApps(user.orgId) : []);
   // Owner / MD / Executive are admins: they see every app + workspace items.
   const isAdmin = !!user && (user.isOwner || user.role === 'Managing Director' || user.role === 'Executive Manager');
+  // Departments and Members: admins and users with users.manage (the 'team' plugin).
+  const teamManager = useCanManageTeam();
   // An app shows if the company activated it AND the user's role may access it.
   const isAppActive = (appId: string) =>
     activeAppIds.has(appId) &&
@@ -41,7 +44,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const unread = notifs?.filter((n) => !n.read).length ?? 0;
 
   // Filter navigation by activated apps + role→app access + admin
-  const filteredGroups = getFilteredNavGroups(isAppActive, isAdmin);
+  const filteredGroups = getFilteredNavGroups(isAppActive, isAdmin, teamManager);
   const [folded, setFolded] = useState<Set<string>>(readFolded);
   const toggleFold = (label: string) => {
     setFolded((cur) => {

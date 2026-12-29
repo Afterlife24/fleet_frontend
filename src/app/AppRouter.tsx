@@ -5,6 +5,7 @@ import { LoadingState } from '@/components/common/EmptyState';
 import { useAuthStore } from '@/store/authStore';
 import { useOrgStore } from '@/store/orgStore';
 import { appForPath, landingPathForActiveApps } from '@/constants/apps';
+import { useCanManageTeam } from '@/app/useCanManageTeam';
 import { INSPECTION_PATH, OLD_INSPECTION_PATHS } from '@/features/inspections/inspectionRoutes';
 
 // Lazy load pages
@@ -33,7 +34,10 @@ const NotificationsPage = lazy(() => import('@/features/notifications/Notificati
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then(m => ({ default: m.SettingsPage })));
 const LoginPage = lazy(() => import('@/features/auth/LoginPage').then(m => ({ default: m.LoginPage })));
 const SignupPage = lazy(() => import('@/features/auth/SignupPage').then(m => ({ default: m.SignupPage })));
-const TeamPage = lazy(() => import('@/features/team/TeamPage').then(m => ({ default: m.TeamPage })));
+const SetPasswordPage = lazy(() => import('@/features/auth/SetPasswordPage').then(m => ({ default: m.SetPasswordPage })));
+const ForgotPasswordPage = lazy(() => import('@/features/auth/ForgotPasswordPage').then(m => ({ default: m.ForgotPasswordPage })));
+const DepartmentsPage = lazy(() => import('@/features/team/DepartmentsPage').then(m => ({ default: m.DepartmentsPage })));
+const MembersPage = lazy(() => import('@/features/team/MembersPage').then(m => ({ default: m.MembersPage })));
 const AppsPage = lazy(() => import('@/features/apps/AppsPage').then(m => ({ default: m.AppsPage })));
 const SixSigmaPage = lazy(() => import('@/features/sixsigma/SixSigmaPage').then(m => ({ default: m.SixSigmaPage })));
 const StatisticsPage = lazy(() => import('@/features/statistics/StatisticsPage').then(m => ({ default: m.StatisticsPage })));
@@ -52,7 +56,10 @@ const HireAgreementPage = lazy(() => import('@/features/documents/HireAgreementP
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
+  const mustChangePassword = useAuthStore((s) => s.user?.mustChangePassword === true);
   if (!isAuthenticated) return <Navigate to="/login" replace />;
+  // A temporary password must be replaced before anything else (the API refuses every other call meanwhile).
+  if (mustChangePassword) return <Navigate to="/set-password" replace />;
   return <>{children}</>;
 }
 
@@ -84,6 +91,7 @@ function HomeLanding() {
   const user = useAuthStore((s) => s.user);
   const getActiveApps = useOrgStore((s) => s.getActiveApps);
   const roleCanAccessApp = useOrgStore((s) => s.roleCanAccessApp);
+  const teamManager = useCanManageTeam();
 
   if (!user) return <Suspense fallback={<LoadingState />}><TodayPage /></Suspense>;
 
@@ -95,7 +103,8 @@ function HomeLanding() {
 
   const landing = landingPathForActiveApps(activeIds);
   // Non-admins have no Apps screen; if they have no apps, show an empty notice.
-  if (landing === '/apps' && !isAdmin) return <NoAppsLanding />;
+  // A member who only manages the team lands on Members.
+  if (landing === '/apps' && !isAdmin) return teamManager ? <Navigate to="/team/members" replace /> : <NoAppsLanding />;
   if (landing !== '/') return <Navigate to={landing} replace />;
 
   return <Suspense fallback={<LoadingState />}><TodayPage /></Suspense>;
@@ -114,6 +123,13 @@ function NoAppsLanding() {
   );
 }
 
+// Departments and Members: admins and users with users.manage (the 'team' plugin).
+function TeamGuard({ children }: { children: React.ReactNode }) {
+  const allowed = useCanManageTeam();
+  if (!allowed) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
 // Admin-only pages (Apps, Team, Settings). Employees are redirected home.
 function AdminGuard({ children }: { children: React.ReactNode }) {
   const user = useAuthStore((s) => s.user);
@@ -128,6 +144,8 @@ export function AppRouter() {
       <Routes>
         <Route path="/login" element={<Suspense fallback={<LoadingState />}><LoginPage /></Suspense>} />
         <Route path="/signup" element={<Suspense fallback={<LoadingState />}><SignupPage /></Suspense>} />
+        <Route path="/forgot-password" element={<Suspense fallback={<LoadingState />}><ForgotPasswordPage /></Suspense>} />
+        <Route path="/set-password" element={<Suspense fallback={<LoadingState />}><SetPasswordPage /></Suspense>} />
         <Route
           element={
             <ProtectedRoute>
@@ -177,10 +195,12 @@ export function AppRouter() {
           <Route path="/crm/won" element={<AppGuard><Suspense fallback={<LoadingState />}><CrmPage /></Suspense></AppGuard>} />
           <Route path="/customer-ani" element={<AppGuard><Suspense fallback={<LoadingState />}><CustomerANIPage /></Suspense></AppGuard>} />
           <Route path="/notifications" element={<Suspense fallback={<LoadingState />}><NotificationsPage /></Suspense>} />
-          <Route path="/users" element={<Navigate to="/team" replace />} />
+          <Route path="/users" element={<Navigate to="/team/members" replace />} />
           <Route path="/settings" element={<AdminGuard><Suspense fallback={<LoadingState />}><SettingsPage /></Suspense></AdminGuard>} />
           <Route path="/rules" element={<Suspense fallback={<LoadingState />}><RulesPage /></Suspense>} />
-          <Route path="/team" element={<AdminGuard><Suspense fallback={<LoadingState />}><TeamPage /></Suspense></AdminGuard>} />
+          <Route path="/team" element={<Navigate to="/team/members" replace />} />
+          <Route path="/team/departments" element={<TeamGuard><Suspense fallback={<LoadingState />}><DepartmentsPage /></Suspense></TeamGuard>} />
+          <Route path="/team/members" element={<TeamGuard><Suspense fallback={<LoadingState />}><MembersPage /></Suspense></TeamGuard>} />
         </Route>
         <Route path="*" element={<Suspense fallback={<LoadingState />}><NotFoundPage /></Suspense>} />
       </Routes>
